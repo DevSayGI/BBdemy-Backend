@@ -33,26 +33,13 @@
 	<dependencies>
 	 <!-- Dependência principal do Spring Boot -->
 		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter</artifactId>
-		</dependency>
-		 <!-- Dependência para aplicações web (REST, controllers, etc.) -->
-		<dependency>
-			<groupId>org.mongodb</groupId>
-			<artifactId>mongodb-spring-session</artifactId>
-			<version>4.0.0</version>
-		</dependency>
-		<!-- Dependência para testes -->
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-
-		 <dependency>
-        	<groupId>org.springframework.boot</groupId>
-        	<artifactId>spring-boot-starter-web</artifactId>
-    	</dependency>
+  <groupId>io.quarkus</groupId>
+  <artifactId>quarkus-mongodb-panache</artifactId>
+</dependency>
+<dependency>
+  <groupId>io.quarkus</groupId>
+  <artifactId>quarkus-resteasy</artifactId>
+</dependency>
 	</dependencies>
 
 	<build>
