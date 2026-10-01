@@ -1,38 +1,13 @@
-@Document(collection = "cursos")
-public class Curso {
-    private String id;
-    private String titulo;
-    private String descricao;
-    private String autorId;
-    private List<String> aulas;
-    private String categoria;
-    private Double avaliacaoMedia;
-}
-public interface CursoRepository extends MongoRepository<Curso, String> {}
+package com.example.demo.model;
 
-@RestController
-@RequestMapping("/cursos")
-public class CursoController {
-    @Autowired
-    private CursoRepository repository;
+import io.quarkus.mongodb.panache.PanacheMongoEntity;
+import java.util.List;
 
-    @GetMapping
-    public List<Curso> listar() {
-        return repository.findAll();
-    }
-
-    @PostMapping
-    public Curso salvar(@RequestBody Curso curso) {
-        return repository.save(curso);
-    }
-}
-
-@Bean
-public WebMvcConfigurer corsConfigurer() {
-    return new WebMvcConfigurer() {
-        @Override
-        public void addCorsMappings(CorsRegistry registry) {
-            registry.addMapping("/**").allowedOrigins("http://localhost:4200");
-        }
-    };
+public class Curso extends PanacheMongoEntity {
+    public String titulo;
+    public String descricao;
+    public String autorId;
+    public List<String> aulas;
+    public String categoria;
+    public Double avaliacaoMedia;
 }

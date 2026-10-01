@@ -1,0 +1,1 @@
+//parâmetros de autenticação JWT via SmallRye JWT
