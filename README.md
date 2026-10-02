@@ -1,45 +1,130 @@
-Backend - Spring Boot
+Guia de Configuração do Projeto (Quarkus + MongoDB)
 
 Requisitos
 
-JDK 17 ou superior
+Java JDK: versão 17 ou superior
 
-Maven ou Gradle
+Maven: 3.8+
 
-MongoDB Atlas ou local
+Quarkus: 3.x
 
-Instalação
+MongoDB: versão 6.x (local ou Atlas)
 
-cd backend
-./mvnw clean install
+Node.js: 18+ (para frontend Angular)
 
-Execução
+Angular CLI: 16+
 
-./mvnw spring-boot:run
+Compatível com Windows, macOS e Linux.
 
-A aplicação estará disponível em http://localhost:8080.
+Etapas de Configuração
 
-Configuração
+1. Instalar Dependências
 
-No arquivo application.properties:
+Windows: baixar JDK Adoptium, instalar Maven via Apache Maven.
 
-spring.data.mongodb.uri=mongodb://localhost:27017/meuBanco
-server.port=8080
+macOS/Linux: usar gerenciadores de pacotes (brew install openjdk maven, apt install openjdk-17-jdk maven).
 
-Estrutura
+Instalar Node.js Node.js Downloads.
 
-src/main/java → código fonte
+Instalar Angular CLI:
 
-src/main/resources → configurações
+npm install -g @angular/cli
 
-Endpoints principais
+2. Configurar Banco de Dados MongoDB
 
-GET /cursos → lista cursos
+Local: instalar via MongoDB Community.
 
-POST /cursos → cria curso
+Docker:
 
-Observações
+version: '3.8'
+services:
+  mongo:
+    image: mongo:6
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+volumes:
+  mongo-data:
 
-CORS habilitado para http://localhost:4200
+Rodar:
 
-Usar profiles (application-dev.yml) para ambiente local
+docker-compose up -d
+
+Atlas: criar cluster em MongoDB Atlas.
+
+3. Configurar Backend Quarkus
+
+Criar projeto Quarkus:
+
+mvn io.quarkus:quarkus-maven-plugin:create \
+    -DprojectGroupId=com.bbdemy \
+    -DprojectArtifactId=backend \
+    -DclassName="com.bbdemy.CursoResource" \
+    -Dpath="/cursos"
+
+Adicionar dependências no pom.xml:
+
+<dependency>
+  <groupId>io.quarkus</groupId>
+  <artifactId>quarkus-mongodb-panache</artifactId>
+</dependency>
+<dependency>
+  <groupId>io.quarkus</groupId>
+  <artifactId>quarkus-resteasy</artifactId>
+</dependency>
+
+Configurar application.properties:
+
+quarkus.mongodb.connection-string=mongodb://localhost:27017/bbdemy
+quarkus.mongodb.database=bbdemy
+quarkus.http.port=8080
+
+Rodar em modo dev:
+
+./mvnw quarkus:dev
+
+4. Configurar Frontend Angular
+
+Entrar na pasta frontend:
+
+cd frontend
+npm install
+ng serve
+
+Configurar src/environments/environment.ts:
+
+export const environment = {
+  production: false,
+  apiUrl: 'http://localhost:8080'
+};
+
+Rodar em http://localhost:4200.
+
+Boas Práticas de Versionamento
+
+Usar Conventional Commits (feat:, fix:, chore:).
+
+Criar branches por feature (feature/nome).
+
+PRs revisados antes de merge.
+
+Nunca versionar credenciais ou .env.
+
+Adicionar .gitignore para backend e frontend.
+
+Links Úteis
+
+Quarkus Documentation
+https://quarkus.io/guides/
+
+MongoDB Documentation
+https://www.mongodb.com/pt-br/docs/
+
+Angular Documentation
+https://angular.dev/
+
+Node.js Documentation
+https://nodejs.org/docs/latest/api/
+
+Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
