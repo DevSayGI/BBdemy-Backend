@@ -1,12 +1,8 @@
 package com.example.demo.model;
 
 import io.quarkus.mongodb.panache.PanacheMongoEntity;
-import org.bson.codecs.pojo.annotations.BsonId;
 
 public class Usuario extends PanacheMongoEntity {
-
-    @BsonId
-    public String id;
 
     public String nome;
     public String email;
@@ -20,5 +16,3 @@ public class Usuario extends PanacheMongoEntity {
     // Exemplo de campo adicional para gamificação ou métricas
     public Integer pontos;
 }
-
-
