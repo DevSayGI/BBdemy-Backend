@@ -47,6 +47,7 @@ public class AuthResource {
                 .entity(UsuarioResponse.de(usuario))
                 .build();
     }
+}
 
     @POST
     @Path("/login")
@@ -66,10 +67,13 @@ public class AuthResource {
     }
 
     @GET
-    @Path("/me")
-    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
-    public Response me(@Context SecurityContext ctx) {
-        Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
+    @Path("/usuario/me")
+    @RolesAllowed({"ALUNO","PROFESSOR","ADMIN"})
+    public Response me(@Context SecurityIdentity identity) {
+        String email = identity.getPrincipal().getName();
+        Usuario usuario = Usuario.find("email", email).firstResult();
+
+
         if (usuario == null) {
             return Response.status(Response.Status.NOT_FOUND)
                     .entity(Map.of("error", "Usuário não encontrado"))
@@ -77,4 +81,4 @@ public class AuthResource {
         }
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
-}
+
