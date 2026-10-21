@@ -42,7 +42,7 @@ public class AuthResource {
                     .entity(Map.of("error", "E-mail já cadastrado"))
                     .build();
         }
-        Usuario usuario = usuarioService.cadastrar(dto.getNome(), dto.getEmail(), dto.getSenha());
+        Usuario usuario = usuarioService.cadastrar(dto.getNome(), dto.getEmail(), dto.getSenha(), dto.getMatricula());
         return Response.status(Response.Status.CREATED)
                 .entity(UsuarioResponse.de(usuario))
                 .build();
@@ -55,25 +55,22 @@ public class AuthResource {
     public Response login(LoginDTO dto) {
         Optional<Usuario> usuario = (dto == null)
                 ? Optional.empty()
-                : usuarioService.autenticar(dto.email, dto.senha);
+                : usuarioService.autenticar(dto.login, dto.senha);
 
         if (usuario.isEmpty()) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(Map.of("error", "Credenciais inválidas"))
                     .build();
         }
-        String token = JwtUtils.generateToken(usuario.get().email, usuario.get().role.name());
+        String token = JwtUtils.generateToken(usuario.get().email, usuario.get().perfil.name());
         return Response.ok(new TokenResponse(token, "Bearer", JwtUtils.DURACAO_SEGUNDOS)).build();
     }
 
     @GET
-    @Path("/usuario/me")
+    @Path("/me")
     @RolesAllowed({"ALUNO","PROFESSOR","ADMIN"})
-    public Response me(@Context SecurityIdentity identity) {
-        String email = identity.getPrincipal().getName();
-        Usuario usuario = Usuario.find("email", email).firstResult();
-
-
+    public Response me(@Context SecurityContext ctx) {
+        Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
             return Response.status(Response.Status.NOT_FOUND)
                     .entity(Map.of("error", "Usuário não encontrado"))
@@ -82,3 +79,21 @@ public class AuthResource {
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
 
+    @GET
+    @Path("/usuario/me")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public Response meUsuario(@Context SecurityIdentity identity) {
+        String email = identity.getPrincipal().getName();
+        Usuario usuario = Usuario.find("email", email).firstResult();
+
+        if (usuario == null) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(Map.of("error", "Usuário não encontrado"))
+                    .build();
+        }
+
+        return Response.ok(UsuarioResponse.de(usuario)).build();
+    }
+}
+
+//Recursos REST (Endpoints)
