@@ -1,6 +1,6 @@
 package com.example.demo.service;
 
-import com.example.demo.model.Role;
+import com.example.demo.model.Perfil;
 import com.example.demo.model.Usuario;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Optional;
@@ -35,7 +35,7 @@ public class UsuarioService {
     }
 
     // Todo cadastro novo nasce como ALUNO. Virar PROFESSOR/ADMIN é decisão de um admin.
-    public Usuario cadastrar(String nome, String email, String senha) {
+    public Usuario cadastrar(String nome, String email, String senha, String matricula) {
         if (nome == null || nome.isBlank()
                 || email == null || email.isBlank()
                 || senha == null || senha.length() < 6) {
@@ -44,8 +44,9 @@ public class UsuarioService {
         Usuario usuario = new Usuario();
         usuario.nome = nome.trim();
         usuario.email = email.trim().toLowerCase();
+        usuario.matricula = matricula.trim();
         usuario.passwordHash = senha; // registrarUsuario troca a senha pura pelo hash antes de salvar
-        usuario.role = Role.ALUNO;
+        usuario.perfil = Perfil.ALUNO;
         usuario.pontos = 0;
         registrarUsuario(usuario);
         return usuario;
