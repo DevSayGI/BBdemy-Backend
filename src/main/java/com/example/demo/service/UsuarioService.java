@@ -1,4 +1,62 @@
+package com.example.demo.service;
 
-// Regras de negócio
-String hash = BCrypt.hashpw(password, BCrypt.gensalt());
-boolean valid = BCrypt.checkpw(password, hash);
+import com.example.demo.model.Role;
+import com.example.demo.model.Usuario;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.util.Optional;
+import org.mindrot.jbcrypt.BCrypt;
+
+@ApplicationScoped
+public class UsuarioService {
+
+    public void registrarUsuario(Usuario usuario) {
+        // Criptografa a senha antes de salvar
+        usuario.passwordHash = BCrypt.hashpw(usuario.passwordHash, BCrypt.gensalt());
+        usuario.persist();
+    }
+
+    public boolean verificarSenha(String senhaDigitada, String senhaHash) {
+        try {
+            return BCrypt.checkpw(senhaDigitada, senhaHash);
+        } catch (IllegalArgumentException e) {
+            return false; // hash salvo em formato inválido
+        }
+    }
+
+    public Usuario buscarPorEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        return Usuario.find("email = ?1", email.trim().toLowerCase()).firstResult();
+    }
+
+    public boolean emailExiste(String email) {
+        return buscarPorEmail(email) != null;
+    }
+
+    // Todo cadastro novo nasce como ALUNO. Virar PROFESSOR/ADMIN é decisão de um admin.
+    public Usuario cadastrar(String nome, String email, String senha) {
+        if (nome == null || nome.isBlank()
+                || email == null || email.isBlank()
+                || senha == null || senha.length() < 6) {
+            throw new IllegalArgumentException("Informe nome, e-mail e uma senha de pelo menos 6 caracteres");
+        }
+        Usuario usuario = new Usuario();
+        usuario.nome = nome.trim();
+        usuario.email = email.trim().toLowerCase();
+        usuario.passwordHash = senha; // registrarUsuario troca a senha pura pelo hash antes de salvar
+        usuario.role = Role.ALUNO;
+        usuario.pontos = 0;
+        registrarUsuario(usuario);
+        return usuario;
+    }
+
+    public Optional<Usuario> autenticar(String email, String senha) {
+        Usuario usuario = buscarPorEmail(email);
+        if (usuario == null || senha == null || usuario.passwordHash == null
+                || !verificarSenha(senha, usuario.passwordHash)) {
+            return Optional.empty();
+        }
+        return Optional.of(usuario);
+    }
+}

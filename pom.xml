@@ -30,14 +30,17 @@
   </dependencyManagement>
 
   <dependencies>
+    <!-- REST (RESTEasy Reactive) com JSON -->
     <dependency>
       <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-resteasy-jackson</artifactId>
+      <artifactId>quarkus-rest-jackson</artifactId>
     </dependency>
+    <!-- MongoDB com Panache -->
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-mongodb-panache</artifactId>
     </dependency>
+    <!-- JWT: validar tokens e gerar tokens -->
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-jwt</artifactId>
@@ -46,10 +49,13 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-jwt-build</artifactId>
     </dependency>
+    <!-- bcrypt (já usado pelo Symon) -->
     <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-elytron-security-common</artifactId>
+      <groupId>org.mindrot</groupId>
+      <artifactId>jbcrypt</artifactId>
+      <version>0.4</version>
     </dependency>
+    <!-- Testes -->
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-junit5</artifactId>
