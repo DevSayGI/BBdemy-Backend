@@ -18,7 +18,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.SecurityContext;
+import io.quarkus.security.identity.SecurityIdentity;
 import java.util.Map;
 import java.util.Optional;
 
@@ -47,7 +47,6 @@ public class AuthResource {
                 .entity(UsuarioResponse.de(usuario))
                 .build();
     }
-}
 
     @POST
     @Path("/login")
@@ -73,7 +72,6 @@ public class AuthResource {
         String email = identity.getPrincipal().getName();
         Usuario usuario = Usuario.find("email", email).firstResult();
 
-
         if (usuario == null) {
             return Response.status(Response.Status.NOT_FOUND)
                     .entity(Map.of("error", "Usuário não encontrado"))
@@ -81,4 +79,4 @@ public class AuthResource {
         }
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
-
+}
