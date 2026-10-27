@@ -7,6 +7,7 @@ import com.example.demo.dto.UsuarioResponse;
 import com.example.demo.model.Usuario;
 import com.example.demo.security.JwtUtils;
 import com.example.demo.service.UsuarioService;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -47,7 +48,6 @@ public class AuthResource {
                 .entity(UsuarioResponse.de(usuario))
                 .build();
     }
-}
 
     @POST
     @Path("/login")
