@@ -1,4 +1,4 @@
-package br.com.bb.bbdemy.modules.catalog.dto;
+package com.example.demo.dto;
 
 public class CursoCatalogoDTO {
 

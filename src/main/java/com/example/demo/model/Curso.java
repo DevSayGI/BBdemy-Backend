@@ -10,4 +10,11 @@ public class Curso extends PanacheMongoEntity {
     public List<String> aulas;
     public String categoria;
     public Double avaliacaoMedia;
+    public Status status = Status.DRAFT;
+
+    public enum Status {
+        DRAFT,
+        PUBLISHED,
+        ARCHIVED
+    }
 }

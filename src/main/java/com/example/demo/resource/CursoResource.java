@@ -1,27 +1,43 @@
 package com.example.demo.resource;
-
+import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.model.Curso;
 import com.example.demo.repository.CursoRepository;
+import com.example.demo.service.CursoService;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 @Path("/cursos")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@ApplicationScoped
 public class CursoResource {
 
     @Inject
     CursoRepository cursoRepository;
 
-    @GET
-    public List<Curso> listar() {
-        return cursoRepository.listAll();
-    }
-
     @POST
     public void adicionar(Curso curso) {
         cursoRepository.persist(curso);
     }
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    @Inject
+    CursoService cursoService;
+
+    @GET
+    public List<CursoCatalogoDTO> listar(
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("10") int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BadRequestException(
+                    "page deve ser maior ou igual a zero e size deve estar entre 1 e " + MAX_PAGE_SIZE + ".");
+        }
+        return cursoService.listarPublicados(page, size);
+    }
+
+
 }

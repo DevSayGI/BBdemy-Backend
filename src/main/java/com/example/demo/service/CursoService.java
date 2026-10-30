@@ -1,12 +1,12 @@
-package br.com.bb.bbdemy.modules.catalog.service;
-
-import br.com.bb.bbdemy.modules.catalog.dto.CursoCatalogoDTO;
-import br.com.bb.bbdemy.modules.catalog.model.Curso;
-import br.com.bb.bbdemy.modules.catalog.repository.CursoRepository;
+package com.example.demo.service;
+import com.example.demo.model.Curso;
 import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.List;
+
+import com.example.demo.dto.CursoCatalogoDTO;
+import com.example.demo.repository.CursoRepository;
 
 @ApplicationScoped
 public class CursoService {
