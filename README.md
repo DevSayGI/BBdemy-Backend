@@ -92,12 +92,17 @@ cd frontend
 npm install
 ng serve
 
-Configurar src/environments/environment.ts:
+Configurar, no frontend, src/core/api.config.ts:
 
-export const environment = {
-  production: false,
-  apiUrl: 'http://localhost:8080'
-};
+mudar
+export const USE_MOCK_API = true;
+para 
+export const USE_MOCK_API = false; 
+para utilizar os dados do Banco de dados;
+
+O banco de dados sendo utilizado é o Atlas Database, do MongoBD, para alterar ele entre em:
+src/main/resources/application.properties
+e altere a linha 24 para o seu link de conexão fornecido pelo Atlas.
 
 Rodar em http://localhost:4200.
 

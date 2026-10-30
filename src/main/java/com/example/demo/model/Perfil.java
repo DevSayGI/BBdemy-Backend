@@ -1,6 +1,6 @@
 package com.example.demo.model;
 
-public enum Role {
+public enum Perfil {
     ALUNO,
     PROFESSOR,
     ADMIN

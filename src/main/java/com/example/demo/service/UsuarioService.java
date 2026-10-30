@@ -1,6 +1,6 @@
 package com.example.demo.service;
 
-import com.example.demo.model.Role;
+import com.example.demo.model.Perfil;
 import com.example.demo.model.Usuario;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Optional;
@@ -24,18 +24,37 @@ public class UsuarioService {
     }
 
     public Usuario buscarPorEmail(String email) {
-        if (email == null) {
+        if (email == null || email.isBlank()) {
             return null;
         }
         return Usuario.find("email = ?1", email.trim().toLowerCase()).firstResult();
+    }
+
+    public Usuario buscarPorMatricula(String matricula) {
+        if (matricula == null || matricula.isBlank()){
+            return null;
+        }
+
+        return Usuario.find("matricula = ?1", matricula.trim()).firstResult();
     }
 
     public boolean emailExiste(String email) {
         return buscarPorEmail(email) != null;
     }
 
+    public Usuario buscarPorLogin(String login){
+        if (login == null || login.isBlank()){
+            return null;
+        }
+        String identificador = login.trim();
+        if(identificador.contains("@")){
+            return buscarPorEmail(identificador);
+        }
+        return buscarPorMatricula(identificador);
+    }
+
     // Todo cadastro novo nasce como ALUNO. Virar PROFESSOR/ADMIN é decisão de um admin.
-    public Usuario cadastrar(String nome, String email, String senha) {
+    public Usuario cadastrar(String nome, String email, String senha, String matricula) {
         if (nome == null || nome.isBlank()
                 || email == null || email.isBlank()
                 || senha == null || senha.length() < 6) {
@@ -44,15 +63,19 @@ public class UsuarioService {
         Usuario usuario = new Usuario();
         usuario.nome = nome.trim();
         usuario.email = email.trim().toLowerCase();
+
+        //Matrícula opcional
+        usuario.matricula = (matricula == null || matricula.isBlank()) ? null : matricula.trim().toUpperCase();
+
         usuario.passwordHash = senha; // registrarUsuario troca a senha pura pelo hash antes de salvar
-        usuario.role = Role.ALUNO;
+        usuario.perfil = Perfil.ALUNO;
         usuario.pontos = 0;
         registrarUsuario(usuario);
         return usuario;
     }
 
-    public Optional<Usuario> autenticar(String email, String senha) {
-        Usuario usuario = buscarPorEmail(email);
+    public Optional<Usuario> autenticar(String login, String senha) {
+        Usuario usuario = buscarPorLogin(login);
         if (usuario == null || senha == null || usuario.passwordHash == null
                 || !verificarSenha(senha, usuario.passwordHash)) {
             return Optional.empty();
