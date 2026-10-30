@@ -31,7 +31,9 @@ public class CursoService {
                 curso.titulo,
                 resumir(curso.descricao),
                 curso.autorId,
-                curso.categoria);
+                curso.categoria,
+                curso.avaliacaoMedia
+            );
     }
 
     private String resumir(String descricao) {
