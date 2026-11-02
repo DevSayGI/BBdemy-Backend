@@ -132,4 +132,24 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
+## Inclusão de aulas e materiais
+
+Use `POST /api/v1/courses/{courseId}/contents` para incluir uma aula em um curso existente. O `courseId` deve ser um `ObjectId` válido do MongoDB e a ordem da aula é informada no campo `ordem`.
+
+Exemplo de corpo JSON:
+
+```json
+{
+  "titulo": "Introdução ao Spring",
+  "tipo": "VIDEO",
+  "ordem": 1,
+  "urlMaterial": "https://cdn.exemplo.com/cursos/introducao.mp4",
+  "duracaoSegundos": 600,
+  "resumo": "Conceitos iniciais do curso",
+  "embedding": null
+}
+```
+
+Uma aula só pode ser salva se `tipo` for `VIDEO` ou se `urlMaterial` apontar para um vídeo. URLs com extensões de vídeo conhecidas e links de YouTube/Vimeo são aceitos. A resposta é `201 Created`; curso inexistente retorna `404 Not Found` e dados inválidos ou ausência de vídeo retornam `400 Bad Request`.
+
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
