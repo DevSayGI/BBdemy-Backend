@@ -15,7 +15,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-@Path("/api/v1/courses/{courseId}/contents")
+@Path("/api/v1/courses/{courseId}/aulas/{aulaId}/contents")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 @ApplicationScoped
@@ -26,8 +26,11 @@ public class ConteudoResource {
 
     @POST
     @RolesAllowed({"PROFESSOR", "ADMIN"})
-    public Response criar(@PathParam("courseId") String courseId, ConteudoRequest request) {
-        Conteudo conteudo = conteudoService.criar(courseId, request);
+    public Response criar(
+            @PathParam("courseId") String courseId,
+            @PathParam("aulaId") String aulaId,
+            ConteudoRequest request) {
+        Conteudo conteudo = conteudoService.adicionarConteudo(courseId, aulaId, request);
         return Response.status(Response.Status.CREATED)
                 .entity(ConteudoResponse.from(conteudo))
                 .build();

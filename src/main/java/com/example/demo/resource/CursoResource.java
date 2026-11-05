@@ -1,5 +1,7 @@
 package com.example.demo.resource;
+
 import com.example.demo.dto.CursoCatalogoDTO;
+import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.model.Curso;
 import com.example.demo.repository.CursoRepository;
 import com.example.demo.service.CursoService;
@@ -19,7 +21,18 @@ public class CursoResource {
     CursoRepository cursoRepository;
 
     @POST
-    public void adicionar(Curso curso) {
+    public void adicionar(CursoCreateRequest request) {
+        if (request == null
+                || request.titulo() == null
+                || request.titulo().isBlank()) {
+            throw new BadRequestException("O título do curso é obrigatório.");
+        }
+
+        Curso curso = new Curso();
+        curso.titulo = request.titulo().trim();
+        curso.descricao = request.descricao();
+        curso.autorId = request.autorId();
+        curso.categoria = request.categoria();
         cursoRepository.persist(curso);
     }
 

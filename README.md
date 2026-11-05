@@ -134,22 +134,26 @@ https://nodejs.org/docs/latest/api/
 
 ## Inclusão de aulas e materiais
 
-Use `POST /api/v1/courses/{courseId}/contents` para incluir uma aula em um curso existente. O `courseId` deve ser um `ObjectId` válido do MongoDB e a ordem da aula é informada no campo `ordem`.
-
-Exemplo de corpo JSON:
+As aulas e seus conteúdos são subdocumentos do curso no MongoDB. Crie uma aula com `POST /api/v1/courses/{courseId}/aulas`; o corpo deve incluir ao menos um conteúdo do tipo `VIDEO`.
 
 ```json
 {
   "titulo": "Introdução ao Spring",
-  "tipo": "VIDEO",
   "ordem": 1,
-  "urlMaterial": "https://cdn.exemplo.com/cursos/introducao.mp4",
-  "duracaoSegundos": 600,
-  "resumo": "Conceitos iniciais do curso",
-  "embedding": null
+  "conteudos": [
+    {
+      "titulo": "Visão geral",
+      "tipo": "VIDEO",
+      "ordem": 1,
+      "urlMaterial": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "duracaoSegundos": 600,
+      "resumo": "Conceitos iniciais do curso",
+      "embedding": [0.12, 0.34]
+    }
+  ]
 }
 ```
 
-Uma aula só pode ser salva se `tipo` for `VIDEO` ou se `urlMaterial` apontar para um vídeo. URLs com extensões de vídeo conhecidas e links de YouTube/Vimeo são aceitos. A resposta é `201 Created`; curso inexistente retorna `404 Not Found` e dados inválidos ou ausência de vídeo retornam `400 Bad Request`.
+Adicione outros materiais em `POST /api/v1/courses/{courseId}/aulas/{aulaId}/contents`. A aula precisa continuar contendo pelo menos um conteúdo `VIDEO`; `embedding` é uma lista de números. Ambos os endpoints exigem perfil `PROFESSOR` ou `ADMIN`.
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.

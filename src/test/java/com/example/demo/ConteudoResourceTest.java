@@ -4,12 +4,12 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 
 import com.example.demo.model.Curso;
-import com.example.demo.repository.ConteudoRepository;
 import com.example.demo.repository.CursoRepository;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.jwt.build.Jwt;
 import jakarta.inject.Inject;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.bson.types.ObjectId;
@@ -23,11 +23,9 @@ class ConteudoResourceTest {
     @Inject
     CursoRepository cursoRepository;
 
-    @Inject
-    ConteudoRepository conteudoRepository;
-
     private Curso curso;
     private String token;
+    private String tokenAluno;
 
     @BeforeEach
     void setUp() {
@@ -39,29 +37,32 @@ class ConteudoResourceTest {
                 .subject("professor-teste")
                 .groups(Set.of("PROFESSOR"))
                 .sign();
+        tokenAluno = Jwt.issuer("bbdemy-app")
+                .subject("aluno-teste")
+                .groups(Set.of("ALUNO"))
+                .sign();
     }
 
     @AfterEach
     void tearDown() {
         if (curso != null && curso.id != null) {
-            conteudoRepository.delete("cursoId", curso.id);
             cursoRepository.deleteById(curso.id);
         }
     }
 
     @Test
-    void deveCriarConteudoERetornar201() {
+    void deveCriarAulaComConteudoDeVideoERetornar201() {
         given()
                 .auth().oauth2(token)
                 .contentType("application/json")
-                .body(payload("VIDEO", 1, null))
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
         .when()
-                .post("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
         .then()
                 .statusCode(201)
-                .body("titulo", equalTo("Aula de vídeo"))
+                .body("titulo", equalTo("Aula de introdução"))
                 .body("ordem", equalTo(1))
-                .body("cursoId", equalTo(curso.id.toString()));
+                .body("conteudos[0].tipo", equalTo("VIDEO"));
     }
 
     @Test
@@ -69,9 +70,9 @@ class ConteudoResourceTest {
         given()
                 .auth().oauth2(token)
                 .contentType("application/json")
-                .body(payload("VIDEO", 1, null))
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
         .when()
-                .post("/api/v1/courses/{courseId}/contents", new ObjectId().toString())
+                .post("/api/v1/courses/{courseId}/aulas", new ObjectId().toString())
         .then()
                 .statusCode(404);
     }
@@ -81,66 +82,178 @@ class ConteudoResourceTest {
         given()
                 .auth().oauth2(token)
                 .contentType("application/json")
-                .body(Map.of("titulo", "", "tipo", "TEXTO", "ordem", -1))
+                .body(Map.of("titulo", "", "ordem", -1, "conteudos", List.of()))
         .when()
-                .post("/api/v1/courses/{courseId}/contents", new ObjectId().toString())
+                .post("/api/v1/courses/{courseId}/aulas", new ObjectId().toString())
         .then()
                 .statusCode(404);
     }
 
     @Test
-    void deveRetornar400QuandoAulaNaoTemVideo() {
+    void deveRetornar400QuandoAulaNaoPossuiConteudoDeVideo() {
         given()
                 .auth().oauth2(token)
                 .contentType("application/json")
-                .body(payload("TEXTO", 1, null))
+                .body(payloadAula(1, conteudo("TEXTO", 1, null)))
         .when()
-                .post("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
         .then()
                 .statusCode(400);
     }
 
     @Test
-    void deveRetornar400QuandoUrlDeMaterialNaoEAbsolutaHttpOuHttps() {
+    void deveAdicionarConteudoNaoVideoQuandoAulaJaPossuiVideo() {
+        String aulaId = criarAulaComVideo();
+
         given()
                 .auth().oauth2(token)
                 .contentType("application/json")
-                .body(payload("TEXTO", 1, "arquivo.mp4"))
+                .body(conteudo("TEXTO", 2, "https://cdn.example.com/material/aula.pdf"))
         .when()
-                .post("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), aulaId)
+        .then()
+                .statusCode(201)
+                .body("tipo", equalTo("TEXTO"));
+    }
+
+    @Test
+    void deveRetornar400QuandoUrlDoConteudoNaoEAbsolutaHttpOuHttps() {
+        String aulaId = criarAulaComVideo();
+
+        given()
+                .auth().oauth2(token)
+                .contentType("application/json")
+                .body(conteudo("TEXTO", 2, "arquivo.mp4"))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), aulaId)
         .then()
                 .statusCode(400);
     }
 
     @Test
-    void deveRetornar400QuandoOrdemJaExisteNoCurso() {
-        given()
-                .auth().oauth2(token)
-                .contentType("application/json")
-                .body(payload("VIDEO", 1, null))
-        .when()
-                .post("/api/v1/courses/{courseId}/contents", curso.id.toString())
-        .then()
-                .statusCode(201);
+    void deveRetornar400QuandoOrdemDaAulaJaExisteNoCurso() {
+        criarAulaComVideo();
 
         given()
                 .auth().oauth2(token)
                 .contentType("application/json")
-                .body(payload("TEXTO", 1, "https://cdn.example.com/material/aula.mp4"))
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
         .when()
-                .post("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
         .then()
                 .statusCode(400);
     }
 
-    private Map<String, Object> payload(String tipo, int ordem, String urlMaterial) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("titulo", "Aula de vídeo");
-        payload.put("tipo", tipo);
-        payload.put("ordem", ordem);
+    @Test
+    void deveRetornar400QuandoOrdemDoConteudoJaExisteNaAula() {
+        String aulaId = criarAulaComVideo();
+
+        given()
+                .auth().oauth2(token)
+                .contentType("application/json")
+                .body(conteudo("TEXTO", 1, null))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), aulaId)
+        .then()
+                .statusCode(400);
+    }
+
+    @Test
+    void deveRetornar401NasRotasDeAulaEConteudoSemToken() {
+        given()
+                .contentType("application/json")
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
+        .then()
+                .statusCode(401);
+
+        given()
+                .contentType("application/json")
+                .body(conteudo("VIDEO", 1, null))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), new ObjectId().toString())
+        .then()
+                .statusCode(401);
+    }
+
+    @Test
+    void deveRetornar403NasRotasDeAulaEConteudoParaPerfilAluno() {
+        given()
+                .auth().oauth2(tokenAluno)
+                .contentType("application/json")
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
+        .then()
+                .statusCode(403);
+
+        given()
+                .auth().oauth2(tokenAluno)
+                .contentType("application/json")
+                .body(conteudo("VIDEO", 1, null))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), new ObjectId().toString())
+        .then()
+                .statusCode(403);
+    }
+
+    @Test
+    void deveIgnorarAulasEnviadasNaCriacaoDoCurso() {
+        String titulo = "Curso sem aulas injetadas";
+        Map<String, Object> request = new HashMap<>();
+        request.put("titulo", titulo);
+        request.put("descricao", "Curso criado pelo teste");
+        request.put("aulas", List.of(payloadAula(1, conteudo("TEXTO", 1, null))));
+
+        given()
+                .contentType("application/json")
+                .body(request)
+        .when()
+                .post("/cursos")
+        .then()
+                .statusCode(204);
+
+        Curso cursoCriado = cursoRepository.find("titulo", titulo).firstResult();
+        org.junit.jupiter.api.Assertions.assertNotNull(cursoCriado);
+        org.junit.jupiter.api.Assertions.assertTrue(
+                cursoCriado.aulas == null || cursoCriado.aulas.isEmpty());
+        cursoRepository.deleteById(cursoCriado.id);
+    }
+
+    private String criarAulaComVideo() {
+        return given()
+                .auth().oauth2(token)
+                .contentType("application/json")
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
+        .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+    }
+
+    private Map<String, Object> payloadAula(int ordem, Map<String, Object> conteudo) {
+        return Map.of(
+                "titulo", "Aula de introdução",
+                "ordem", ordem,
+                "conteudos", List.of(conteudo));
+    }
+
+    private Map<String, Object> conteudo(String tipo, int ordem, String urlMaterial) {
+        Map<String, Object> conteudo = new HashMap<>();
+        conteudo.put("titulo", "Conteúdo " + ordem);
+        conteudo.put("tipo", tipo);
+        conteudo.put("ordem", ordem);
         if (urlMaterial != null) {
-            payload.put("urlMaterial", urlMaterial);
+            conteudo.put("urlMaterial", urlMaterial);
         }
-        return payload;
+        return conteudo;
     }
 }

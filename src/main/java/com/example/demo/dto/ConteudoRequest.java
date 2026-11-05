@@ -1,6 +1,7 @@
 package com.example.demo.dto;
 
 import com.example.demo.model.Conteudo;
+import java.util.List;
 
 public record ConteudoRequest(
         String titulo,
@@ -9,5 +10,5 @@ public record ConteudoRequest(
         String urlMaterial,
         Integer duracaoSegundos,
         String resumo,
-        float[] embedding) {
+        List<Float> embedding) {
 }

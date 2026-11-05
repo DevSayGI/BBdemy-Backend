@@ -1,19 +1,19 @@
 package com.example.demo.model;
 
-import io.quarkus.mongodb.panache.PanacheMongoEntity;
 import java.time.Instant;
+import java.util.List;
 import org.bson.types.ObjectId;
 
-public class Conteudo extends PanacheMongoEntity {
+public class Conteudo {
 
-    public ObjectId cursoId;
+    public ObjectId id;
     public String titulo;
     public Tipo tipo;
     public int ordem;
     public String urlMaterial;
     public int duracaoSegundos;
     public String resumo;
-    public float[] embedding;
+    public List<Float> embedding;
     public Instant dataCriacao;
 
     public enum Tipo {
