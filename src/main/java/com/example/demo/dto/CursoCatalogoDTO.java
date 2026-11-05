@@ -7,9 +7,9 @@ public class CursoCatalogoDTO {
     public String resumo;
     public String autorId;
     public String categoria;
-    public double avaliacaoMedia;
+    public Double avaliacaoMedia;
 
-    public CursoCatalogoDTO(String id, String titulo, String resumo, String autorId, String categoria, double avaliacaoMedia) {
+    public CursoCatalogoDTO(String id, String titulo, String resumo, String autorId, String categoria, Double avaliacaoMedia) {
         this.id = id;
         this.titulo = titulo;
         this.resumo = resumo;
