@@ -32,7 +32,7 @@ public class CursoService {
 
         curso.autorId = autorId;
 
-        curso.status = CursoStatus.RESUMO;
+        curso.status = CursoStatus.DRAFT;
 
         curso.dataCriacao = LocalDateTime.now();
 

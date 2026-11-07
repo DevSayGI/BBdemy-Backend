@@ -113,7 +113,7 @@ import jakarta.ws.rs.PathParam;
                 .build();
     }
 
-    curso.status = CursoStatus.PUBLICADO;
+    curso.status = CursoStatus.PUBLISHED;
 
     curso.update();
 
