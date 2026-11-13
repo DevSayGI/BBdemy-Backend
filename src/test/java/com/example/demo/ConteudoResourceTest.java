@@ -217,7 +217,8 @@ class ConteudoResourceTest {
         .when()
                 .post("/cursos")
         .then()
-                .statusCode(204);
+                .statusCode(201)
+                .body("status", equalTo("PENDENTE"));
 
         Curso cursoCriado = cursoRepository.find("titulo", titulo).firstResult();
         org.junit.jupiter.api.Assertions.assertNotNull(cursoCriado);

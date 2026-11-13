@@ -11,6 +11,7 @@ import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
 import com.example.demo.model.Perfil;
+import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import io.quarkus.test.junit.QuarkusTest;
@@ -54,7 +55,7 @@ class CursoDetalheResourceTest {
         curso.categoria = "Tecnologia";
         curso.avaliacaoMedia = 4.5;
         curso.autorId = autor.id.toString();
-        curso.status = Curso.Status.PUBLISHED;
+        curso.status = StatusCurso.APROVADO;
 
         // Aulas e conteúdos inseridos fora de ordem para conferir a ordenação.
         Aula aula2 = criarAula("Aula 2", 2);
@@ -90,6 +91,7 @@ class CursoDetalheResourceTest {
                 .body("titulo", equalTo("Curso de teste BE-6"))
                 .body("descricao", equalTo("Descrição completa do curso"))
                 .body("categoria", equalTo("Tecnologia"))
+                .body("status", equalTo("APROVADO"))
                 .body("autor.nome", equalTo("Professora Teste BE-6"))
                 .body("instrutor", equalTo("Professora Teste BE-6"))
                 .body("autorId", equalTo(autor.id.toString()))
@@ -186,7 +188,7 @@ class CursoDetalheResourceTest {
 
     @Test
     void deveRetornar404QuandoCursoNaoEstaPublicado() {
-        curso.status = Curso.Status.DRAFT;
+        curso.status = StatusCurso.PENDENTE;
         cursoRepository.update(curso);
 
         given()

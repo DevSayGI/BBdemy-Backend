@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.CursoDetalheResponse;
 import com.example.demo.model.Curso;
+import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -26,7 +27,7 @@ public class CursoDetalheService {
         }
 
         Curso curso = cursoRepository.findById(new ObjectId(id));
-        if (curso == null || curso.status != Curso.Status.PUBLISHED) {
+        if (curso == null || curso.status != StatusCurso.APROVADO) {
             throw new NotFoundException("Curso não encontrado.");
         }
 
@@ -48,6 +49,7 @@ public class CursoDetalheService {
                 curso.titulo,
                 curso.descricao,
                 curso.categoria,
+                curso.status,
                 curso.avaliacaoMedia,
                 curso.autorId,
                 autor == null ? null : autor.nome(),

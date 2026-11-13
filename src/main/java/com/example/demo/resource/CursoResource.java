@@ -3,6 +3,7 @@ package com.example.demo.resource;
 import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDetalheResponse;
+import com.example.demo.dto.CursoResponse;
 import com.example.demo.model.Curso;
 import com.example.demo.repository.CursoRepository;
 import com.example.demo.service.CursoDetalheService;
@@ -10,6 +11,7 @@ import com.example.demo.service.CursoService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import java.util.List;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -24,7 +26,7 @@ public class CursoResource {
     CursoRepository cursoRepository;
 
     @POST
-    public void adicionar(CursoCreateRequest request) {
+    public Response adicionar(CursoCreateRequest request) {
         if (request == null
                 || request.titulo() == null
                 || request.titulo().isBlank()) {
@@ -37,6 +39,9 @@ public class CursoResource {
         curso.autorId = request.autorId();
         curso.categoria = request.categoria();
         cursoRepository.persist(curso);
+        return Response.status(Response.Status.CREATED)
+                .entity(CursoResponse.from(curso))
+                .build();
     }
 
     private static final int MAX_PAGE_SIZE = 100;

@@ -132,28 +132,4 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
-## Inclusão de aulas e materiais
-
-As aulas e seus conteúdos são subdocumentos do curso no MongoDB. Crie uma aula com `POST /api/v1/courses/{courseId}/aulas`; o corpo deve incluir ao menos um conteúdo do tipo `VIDEO`.
-
-```json
-{
-  "titulo": "Introdução ao Spring",
-  "ordem": 1,
-  "conteudos": [
-    {
-      "titulo": "Visão geral",
-      "tipo": "VIDEO",
-      "ordem": 1,
-      "urlMaterial": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      "duracaoSegundos": 600,
-      "resumo": "Conceitos iniciais do curso",
-      "embedding": [0.12, 0.34]
-    }
-  ]
-}
-```
-
-Adicione outros materiais em `POST /api/v1/courses/{courseId}/aulas/{aulaId}/contents`. A aula precisa continuar contendo pelo menos um conteúdo `VIDEO`; `embedding` é uma lista de números. Ambos os endpoints exigem perfil `PROFESSOR` ou `ADMIN`.
-
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.

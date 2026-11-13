@@ -32,7 +32,8 @@ public class CursoService {
                 resumir(curso.descricao),
                 curso.autorId,
                 curso.categoria,
-                curso.avaliacaoMedia
+                curso.avaliacaoMedia,
+                curso.status
             );
     }
 
