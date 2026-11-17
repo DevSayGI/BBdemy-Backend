@@ -132,4 +132,31 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
+## Fórum do curso (BE-10A)
+
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. O backend não cria inscrições: o fluxo de matrícula deve persistir esse documento.
+
+- `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
+- `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
+- `POST /cursos/{courseId}/forum/topicos/{topicId}/respostas` adiciona uma resposta e devolve a discussão atualizada.
+
+Exemplo de criação de discussão:
+
+```json
+{
+  "titulo": "Dúvida sobre a aula",
+  "texto": "Como configurar o ambiente para acompanhar a aula?"
+}
+```
+
+Exemplo de resposta:
+
+```json
+{
+  "texto": "Consulte o material complementar da aula."
+}
+```
+
+As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `em`, `respostas`). As datas são persistidas como `criadoEm` e expostas como `em`; IDs de autores são derivados da identidade autenticada, nunca do corpo enviado pelo cliente.
+
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
