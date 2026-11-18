@@ -17,7 +17,7 @@ public record CursoDetalheResponse(
         String titulo,
         String descricao,
         String categoria,
-        StatusCurso status,
+        String status,
         Double avaliacaoMedia,
         String autorId,
         String instrutor,
@@ -30,6 +30,19 @@ public record CursoDetalheResponse(
         boolean iniciado) {
 
     public record Autor(String id, String nome) {
+    }
+
+    // O front só abre a página do curso e a sala de aula quando status = "PUBLICADO",
+    // então o detalhe usa os mesmos nomes que a curadoria já devolve (CursoResponse).
+    public static String statusParaFront(StatusCurso status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case PENDENTE -> "EM_REVISAO";
+            case APROVADO -> "PUBLICADO";
+            case REJEITADO -> "REJEITADO";
+        };
     }
 
     // Material de apoio no formato do front: { id, nome, tipo, url, aulaId }.

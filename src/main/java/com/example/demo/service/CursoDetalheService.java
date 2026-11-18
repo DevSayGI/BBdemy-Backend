@@ -58,7 +58,7 @@ public class CursoDetalheService {
                 curso.titulo,
                 curso.descricao,
                 curso.categoria,
-                curso.status,
+                CursoDetalheResponse.statusParaFront(curso.status),
                 curso.avaliacaoMedia,
                 curso.autorId,
                 autor == null ? null : autor.nome(),

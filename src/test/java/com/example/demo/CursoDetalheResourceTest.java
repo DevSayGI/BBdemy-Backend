@@ -91,7 +91,7 @@ class CursoDetalheResourceTest {
                 .body("titulo", equalTo("Curso de teste BE-6"))
                 .body("descricao", equalTo("Descrição completa do curso"))
                 .body("categoria", equalTo("Tecnologia"))
-                .body("status", equalTo("APROVADO"))
+                .body("status", equalTo("PUBLICADO"))
                 .body("autor.nome", equalTo("Professora Teste BE-6"))
                 .body("instrutor", equalTo("Professora Teste BE-6"))
                 .body("autorId", equalTo(autor.id.toString()))

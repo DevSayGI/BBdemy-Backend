@@ -156,6 +156,8 @@ class InscricaoResourceTest {
                 .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
+                // O front só abre o curso quando o status é "PUBLICADO".
+                .body("status", equalTo("PUBLICADO"))
                 .body("iniciado", equalTo(false))
                 .body("materiais", hasSize(2))
                 .body("materiais[0].nome", equalTo("Apostila"))

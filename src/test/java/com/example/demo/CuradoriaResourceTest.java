@@ -223,7 +223,7 @@ class CuradoriaResourceTest {
                 .get("/cursos/{id}", cursoPublico.id.toString())
         .then()
                 .statusCode(200)
-                .body("status", equalTo("APROVADO"));
+                .body("status", equalTo("PUBLICADO"));
     }
 
     @Test
