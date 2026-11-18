@@ -134,7 +134,7 @@ https://nodejs.org/docs/latest/api/
 
 ## Fórum do curso (BE-10A)
 
-O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /api/v1/courses/{courseId}/enroll` (BE-11, abaixo).
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).
 
 - `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
 - `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
@@ -161,39 +161,28 @@ As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `e
 
 ## Inscrição e acesso aos conteúdos (BE-11)
 
-Ambos os endpoints exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
+As rotas seguem o contrato que o front já usa (`src/app/features/aprendizado/LEIAME.md` no repositório do front). Ambas exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
 
-- `POST /api/v1/courses/{courseId}/enroll` inscreve o usuário autenticado num curso aprovado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito; curso inexistente ou não aprovado retorna `404`.
-- `GET /api/v1/courses/{courseId}/contents` retorna as aulas e os materiais do curso, ordenados por `ordem`, incluindo o `urlMaterial` de cada conteúdo (o `embedding` não é exposto).
+- `POST /cursos/{courseId}/inscricoes` inscreve o usuário autenticado num curso aprovado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito, porque a sala de aula do front chama de novo quando o curso ainda não vem com `iniciado: true`. Curso inexistente ou não aprovado retorna `404`.
+- `GET /cursos/{courseId}` (detalhes do curso, BE-6) passa a trazer:
+  - `iniciado`: `true` se o usuário autenticado já se inscreveu no curso;
+  - `materiais`: `[{ id, nome, tipo, url, aulaId }]`. Todo conteúdo com link que não é o vídeo principal da aula vira material. O `tipo` sai da extensão do link (`PDF`, `PLANILHA`, `APRESENTACAO` ou `LINK`).
 
-Regra de acesso aos conteúdos (a mesma do fórum):
+O `url` dos materiais só é preenchido para quem pode acessar os conteúdos (a mesma regra do fórum); para os demais vem `null`, e a página de detalhes mostra só o nome do material.
 
-| Quem | Acesso |
+| Quem | Recebe o link dos materiais |
 |---|---|
-| `ADMIN` | qualquer curso, inclusive em revisão (para a curadoria) |
-| `PROFESSOR` autor do curso | o próprio curso, inclusive em revisão |
-| Demais usuários | somente curso aprovado e com inscrição; sem inscrição → `403` |
+| `ADMIN` | sempre |
+| `PROFESSOR` autor do curso | sempre |
+| Demais usuários | só depois de se inscrever |
 
-Exemplo de resposta de `GET /api/v1/courses/{courseId}/contents`:
+Exemplo de `materiais` em `GET /cursos/{courseId}`:
 
 ```json
-{
-  "cursoId": "665f...",
-  "titulo": "Introdução a Java",
-  "totalAulas": 1,
-  "totalConteudos": 2,
-  "aulas": [
-    {
-      "id": "665f...",
-      "titulo": "Aula 1",
-      "ordem": 1,
-      "conteudos": [
-        { "id": "665f...", "titulo": "Vídeo", "tipo": "VIDEO", "ordem": 1, "urlMaterial": "https://...", "duracaoSegundos": 600, "resumo": null },
-        { "id": "665f...", "titulo": "Apostila", "tipo": "TEXTO", "ordem": 2, "urlMaterial": "https://...", "duracaoSegundos": 0, "resumo": null }
-      ]
-    }
-  ]
-}
+"iniciado": true,
+"materiais": [
+  { "id": "665f...", "nome": "Apostila", "tipo": "PDF", "url": "https://.../apostila.pdf", "aulaId": "665f..." }
+]
 ```
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.

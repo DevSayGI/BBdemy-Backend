@@ -2,10 +2,9 @@ package com.example.demo;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
@@ -28,9 +27,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-// Testes do BE-11: inscrição e acesso às aulas e materiais.
+// Testes do BE-11: inscrição (POST /cursos/{id}/inscricoes) e acesso aos conteúdos
+// pelo GET /cursos/{id} (campos iniciado e materiais), no formato que o front consome.
 @QuarkusTest
-class AcessoConteudoResourceTest {
+class InscricaoResourceTest {
 
     private static final String ALUNO_EMAIL = "aluno.be11@teste.com";
     private static final String PROFESSOR_EMAIL = "professor.be11@teste.com";
@@ -59,12 +59,14 @@ class AcessoConteudoResourceTest {
         curso.autorId = professor.id.toString();
         curso.status = StatusCurso.APROVADO;
 
-        // Aulas e conteúdos fora de ordem para conferir a ordenação da resposta.
-        Aula aula2 = criarAula("Aula 2", 2);
-        aula2.conteudos.add(criarConteudo("Vídeo da aula 2", Conteudo.Tipo.VIDEO, 1));
+        // Aula 1: vídeo + apostila PDF + planilha. Aula 2: vídeo + leitura sem link.
         Aula aula1 = criarAula("Aula 1", 1);
-        aula1.conteudos.add(criarConteudo("Apostila da aula 1", Conteudo.Tipo.TEXTO, 2));
-        aula1.conteudos.add(criarConteudo("Vídeo da aula 1", Conteudo.Tipo.VIDEO, 1));
+        aula1.conteudos.add(criarConteudo("Apostila", Conteudo.Tipo.TEXTO, 2, "https://cdn.example.com/apostila.pdf"));
+        aula1.conteudos.add(criarConteudo("Vídeo da aula 1", Conteudo.Tipo.VIDEO, 1, "https://cdn.example.com/aula1.mp4"));
+        aula1.conteudos.add(criarConteudo("Planilha", Conteudo.Tipo.EXERCICIO, 3, "https://cdn.example.com/dados.xlsx?v=2"));
+        Aula aula2 = criarAula("Aula 2", 2);
+        aula2.conteudos.add(criarConteudo("Vídeo da aula 2", Conteudo.Tipo.VIDEO, 1, "https://cdn.example.com/aula2.mp4"));
+        aula2.conteudos.add(criarConteudo("Leitura", Conteudo.Tipo.TEXTO, 2, null));
         curso.aulas = new ArrayList<>(List.of(aula2, aula1));
         cursoRepository.persist(curso);
     }
@@ -78,14 +80,14 @@ class AcessoConteudoResourceTest {
         removerUsuarios();
     }
 
-    // ---------- Inscrição ----------
+    // ---------- POST /cursos/{id}/inscricoes ----------
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
     void deveInscreverAlunoEmCursoAprovado() {
         given()
         .when()
-                .post("/api/v1/courses/{courseId}/enroll", curso.id.toString())
+                .post("/cursos/{id}/inscricoes", curso.id.toString())
         .then()
                 .statusCode(201)
                 .body("id", notNullValue())
@@ -101,13 +103,13 @@ class AcessoConteudoResourceTest {
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
     void inscreverDuasVezesNaoDuplicaInscricao() {
         String primeiroId = given()
-                .post("/api/v1/courses/{courseId}/enroll", curso.id.toString())
+                .post("/cursos/{id}/inscricoes", curso.id.toString())
                 .then().statusCode(201)
                 .extract().path("id");
 
         given()
         .when()
-                .post("/api/v1/courses/{courseId}/enroll", curso.id.toString())
+                .post("/cursos/{id}/inscricoes", curso.id.toString())
         .then()
                 .statusCode(200)
                 .body("id", equalTo(primeiroId));
@@ -122,107 +124,91 @@ class AcessoConteudoResourceTest {
         curso.status = StatusCurso.PENDENTE;
         cursoRepository.update(curso);
 
-        given()
-        .when()
-                .post("/api/v1/courses/{courseId}/enroll", curso.id.toString())
-        .then()
-                .statusCode(404);
+        given().post("/cursos/{id}/inscricoes", curso.id.toString()).then().statusCode(404);
     }
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
     void deveRetornar404AoInscreverEmCursoInexistente() {
-        given()
-        .when()
-                .post("/api/v1/courses/{courseId}/enroll", new ObjectId().toString())
-        .then()
-                .statusCode(404);
+        given().post("/cursos/{id}/inscricoes", new ObjectId().toString()).then().statusCode(404);
     }
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
     void deveRetornar400ComIdInvalido() {
-        given().post("/api/v1/courses/{courseId}/enroll", "id-invalido").then().statusCode(400);
-        given().get("/api/v1/courses/{courseId}/contents", "id-invalido").then().statusCode(400);
+        given().post("/cursos/{id}/inscricoes", "id-invalido").then().statusCode(400);
     }
 
-    // ---------- Acesso aos conteúdos ----------
+    @Test
+    void deveRetornar401SemAutenticacao() {
+        given().auth().none()
+                .post("/cursos/{id}/inscricoes", curso.id.toString())
+                .then().statusCode(401);
+    }
+
+    // ---------- GET /cursos/{id}: iniciado e materiais ----------
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void alunoInscritoRecebeAulasEMateriaisEmOrdem() {
-        criarInscricaoDoAluno();
-
+    void alunoSemInscricaoVeMateriaisSemLink() {
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
-                .body("cursoId", equalTo(curso.id.toString()))
-                .body("titulo", equalTo(curso.titulo))
-                .body("totalAulas", equalTo(2))
-                .body("totalConteudos", equalTo(3))
-                .body("aulas", hasSize(2))
-                .body("aulas[0].titulo", equalTo("Aula 1"))
-                .body("aulas[0].ordem", equalTo(1))
-                .body("aulas[1].titulo", equalTo("Aula 2"))
-                .body("aulas[0].conteudos[0].titulo", equalTo("Vídeo da aula 1"))
-                .body("aulas[0].conteudos[0].tipo", equalTo("VIDEO"))
-                .body("aulas[0].conteudos[0].urlMaterial", notNullValue())
-                .body("aulas[0].conteudos[1].titulo", equalTo("Apostila da aula 1"))
-                .body("aulas[0].conteudos[1].ordem", equalTo(2))
-                .body("aulas[0].conteudos[0]", not(hasKey("embedding")));
+                .body("iniciado", equalTo(false))
+                .body("materiais", hasSize(2))
+                .body("materiais[0].nome", equalTo("Apostila"))
+                .body("materiais[0].url", nullValue());
     }
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void alunoAcessaConteudosDepoisDeSeInscreverPelaApi() {
-        given().post("/api/v1/courses/{courseId}/enroll", curso.id.toString()).then().statusCode(201);
+    void alunoInscritoRecebeIniciadoEMateriaisComLink() {
+        criarInscricaoDoAluno();
+        String aula1Id = curso.aulas.get(1).id.toString();
 
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
-                .body("aulas", hasSize(2));
+                .body("iniciado", equalTo(true))
+                // O vídeo principal fica em aulas[].videoUrl; a leitura sem link não vira material.
+                .body("materiais", hasSize(2))
+                .body("materiais[0].nome", equalTo("Apostila"))
+                .body("materiais[0].tipo", equalTo("PDF"))
+                .body("materiais[0].url", equalTo("https://cdn.example.com/apostila.pdf"))
+                .body("materiais[0].aulaId", equalTo(aula1Id))
+                .body("materiais[1].nome", equalTo("Planilha"))
+                .body("materiais[1].tipo", equalTo("PLANILHA"))
+                .body("aulas[0].videoUrl", equalTo("https://cdn.example.com/aula1.mp4"));
     }
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void alunoSemInscricaoRecebe403() {
-        given()
-        .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
-        .then()
-                .statusCode(403);
-    }
-
-    @Test
-    @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void alunoNaoVeConteudoDeCursoNaoAprovadoMesmoInscrito() {
-        criarInscricaoDoAluno();
-        curso.status = StatusCurso.REJEITADO;
-        cursoRepository.update(curso);
+    void detalheMostraIniciadoDepoisDaInscricaoPelaApi() {
+        given().post("/cursos/{id}/inscricoes", curso.id.toString()).then().statusCode(201);
 
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
-                .statusCode(404);
+                .statusCode(200)
+                .body("iniciado", equalTo(true))
+                .body("materiais[0].url", notNullValue());
     }
 
     @Test
     @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
-    void professorAutorVeConteudoMesmoComCursoEmRevisao() {
-        curso.status = StatusCurso.PENDENTE;
-        cursoRepository.update(curso);
-
+    void professorAutorVeLinksSemPrecisarSeInscrever() {
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
-                .body("aulas", hasSize(2));
+                .body("iniciado", equalTo(false))
+                .body("materiais[0].url", notNullValue());
     }
 
     @Test
@@ -230,48 +216,37 @@ class AcessoConteudoResourceTest {
     void professorQueNaoEAutorPrecisaSeInscrever() {
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
-                .statusCode(403);
+                .statusCode(200)
+                .body("materiais[0].url", nullValue());
     }
 
     @Test
     @TestSecurity(user = ADMIN_EMAIL, roles = "ADMIN")
-    void adminVeConteudoDeCursoPendenteParaCuradoria() {
-        curso.status = StatusCurso.PENDENTE;
-        cursoRepository.update(curso);
-
+    void adminVeLinksDosMateriais() {
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
-                .statusCode(200);
+                .statusCode(200)
+                .body("materiais[0].url", notNullValue());
     }
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void cursoSemAulasRetornaListaVazia() {
+    void cursoSemAulasRetornaMateriaisVazio() {
         criarInscricaoDoAluno();
         curso.aulas = new ArrayList<>();
         cursoRepository.update(curso);
 
         given()
         .when()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
+                .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
-                .body("totalAulas", equalTo(0))
-                .body("aulas", hasSize(0));
-    }
-
-    @Test
-    void deveRetornar401SemAutenticacao() {
-        given().auth().none()
-                .post("/api/v1/courses/{courseId}/enroll", curso.id.toString())
-                .then().statusCode(401);
-        given().auth().none()
-                .get("/api/v1/courses/{courseId}/contents", curso.id.toString())
-                .then().statusCode(401);
+                .body("aulas", hasSize(0))
+                .body("materiais", hasSize(0));
     }
 
     // ---------- Auxiliares ----------
@@ -302,15 +277,14 @@ class AcessoConteudoResourceTest {
         return aula;
     }
 
-    private Conteudo criarConteudo(String titulo, Conteudo.Tipo tipo, int ordem) {
+    private Conteudo criarConteudo(String titulo, Conteudo.Tipo tipo, int ordem, String url) {
         Conteudo conteudo = new Conteudo();
         conteudo.id = new ObjectId();
         conteudo.titulo = titulo;
         conteudo.tipo = tipo;
         conteudo.ordem = ordem;
-        conteudo.urlMaterial = "https://cdn.example.com/" + conteudo.id;
+        conteudo.urlMaterial = url;
         conteudo.duracaoSegundos = 300;
-        conteudo.embedding = List.of(0.1f, 0.2f);
         conteudo.dataCriacao = Instant.now();
         return conteudo;
     }

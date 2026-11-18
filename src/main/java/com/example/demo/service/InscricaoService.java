@@ -1,6 +1,5 @@
 package com.example.demo.service;
 
-import com.example.demo.dto.ConteudoCursoResponse;
 import com.example.demo.model.Curso;
 import com.example.demo.model.Inscricao;
 import com.example.demo.model.Usuario;
@@ -22,7 +21,8 @@ public class InscricaoService {
     public record Resultado(Inscricao inscricao, boolean nova) {
     }
 
-    // Inscreve o usuário autenticado num curso aprovado. Repetir a chamada não duplica a inscrição.
+    // Inscreve o usuário autenticado num curso aprovado. Repetir a chamada não duplica a inscrição
+    // (a sala de aula do front chama de novo quando o curso ainda não vem com iniciado = true).
     public Resultado inscrever(String courseId) {
         Curso curso = acessoCursoService.buscarCursoAprovado(courseId);
         Usuario usuario = acessoCursoService.usuarioAutenticado();
@@ -40,13 +40,5 @@ public class InscricaoService {
         inscricao.criadoEm = Instant.now();
         inscricaoRepository.persist(inscricao);
         return new Resultado(inscricao, true);
-    }
-
-    // Aulas e materiais do curso, em ordem, para quem tem acesso (BE-11).
-    public ConteudoCursoResponse listarConteudos(String courseId) {
-        Curso curso = acessoCursoService.buscarCurso(courseId);
-        Usuario usuario = acessoCursoService.usuarioAutenticado();
-        acessoCursoService.validarAcessoAoConteudo(usuario, curso);
-        return ConteudoCursoResponse.from(curso);
     }
 }

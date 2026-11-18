@@ -3,12 +3,15 @@ package com.example.demo.dto;
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.StatusCurso;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
-// Dados da página de detalhes do curso (BE-6), no formato que o FE-7 consome.
-// Expõe só o link do vídeo de cada aula; urlMaterial e embedding dos conteúdos ficam de fora.
+// Dados da página de detalhes do curso (BE-6) e da sala de aula (BE-11), no formato que o front consome.
+// Cada aula expõe o link do vídeo; os demais conteúdos com link viram "materiais".
+// O embedding dos conteúdos nunca é exposto.
 public record CursoDetalheResponse(
         String id,
         String titulo,
@@ -22,9 +25,57 @@ public record CursoDetalheResponse(
         int totalAulas,
         int totalConteudos,
         int duracaoTotalSegundos,
-        List<AulaItem> aulas) {
+        List<AulaItem> aulas,
+        List<MaterialItem> materiais,
+        boolean iniciado) {
 
     public record Autor(String id, String nome) {
+    }
+
+    // Material de apoio no formato do front: { id, nome, tipo, url, aulaId }.
+    // A url só é preenchida para quem tem acesso aos conteúdos do curso (BE-11).
+    public record MaterialItem(String id, String nome, String tipo, String url, String aulaId) {
+
+        // Todo conteúdo com link que não é o vídeo principal da aula vira material.
+        public static List<MaterialItem> listar(List<Aula> aulas, boolean comUrl) {
+            List<MaterialItem> materiais = new ArrayList<>();
+            if (aulas == null) {
+                return materiais;
+            }
+            aulas.stream()
+                    .filter(Objects::nonNull)
+                    .sorted(Comparator.comparingInt(a -> a.ordem))
+                    .forEach(aula -> {
+                        List<Conteudo> ordenados = AulaItem.ordenar(aula);
+                        Conteudo video = AulaItem.videoPrincipal(ordenados);
+                        ordenados.stream()
+                                .filter(c -> c != video)
+                                .filter(c -> c.urlMaterial != null && !c.urlMaterial.isBlank())
+                                .map(c -> new MaterialItem(
+                                        c.id == null ? null : c.id.toString(),
+                                        c.titulo,
+                                        tipoPelaUrl(c.urlMaterial),
+                                        comUrl ? c.urlMaterial : null,
+                                        aula.id == null ? null : aula.id.toString()))
+                                .forEach(materiais::add);
+                    });
+            return materiais;
+        }
+
+        // O front aceita PDF, PLANILHA, APRESENTACAO e LINK; o tipo sai da extensão do arquivo.
+        static String tipoPelaUrl(String url) {
+            String caminho = url.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
+            if (caminho.endsWith(".pdf")) {
+                return "PDF";
+            }
+            if (caminho.endsWith(".xls") || caminho.endsWith(".xlsx") || caminho.endsWith(".csv")) {
+                return "PLANILHA";
+            }
+            if (caminho.endsWith(".ppt") || caminho.endsWith(".pptx")) {
+                return "APRESENTACAO";
+            }
+            return "LINK";
+        }
     }
 
     public record AulaItem(
@@ -37,19 +88,26 @@ public record CursoDetalheResponse(
             int duracaoSegundos,
             List<ConteudoItem> conteudos) {
 
-        public static AulaItem from(Aula aula) {
-            List<Conteudo> ordenados = aula.conteudos == null
+        static List<Conteudo> ordenar(Aula aula) {
+            return aula.conteudos == null
                     ? List.of()
                     : aula.conteudos.stream()
                             .filter(Objects::nonNull)
                             .sorted(Comparator.comparingInt(c -> c.ordem))
                             .toList();
+        }
 
-            // O vídeo pode não ser o primeiro conteúdo da aula.
-            Conteudo video = ordenados.stream()
+        // O vídeo pode não ser o primeiro conteúdo da aula.
+        static Conteudo videoPrincipal(List<Conteudo> ordenados) {
+            return ordenados.stream()
                     .filter(c -> c.tipo == Conteudo.Tipo.VIDEO)
                     .findFirst()
                     .orElse(null);
+        }
+
+        public static AulaItem from(Aula aula) {
+            List<Conteudo> ordenados = ordenar(aula);
+            Conteudo video = videoPrincipal(ordenados);
             int duracaoSegundos = ordenados.stream().mapToInt(c -> c.duracaoSegundos).sum();
 
             return new AulaItem(

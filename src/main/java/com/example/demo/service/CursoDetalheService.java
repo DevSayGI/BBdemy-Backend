@@ -20,6 +20,9 @@ public class CursoDetalheService {
     @Inject
     CursoRepository cursoRepository;
 
+    @Inject
+    AcessoCursoService acessoCursoService;
+
     // Só cursos publicados têm detalhes visíveis, igual ao catálogo.
     public CursoDetalheResponse buscarPublicado(String id) {
         if (id == null || !ObjectId.isValid(id)) {
@@ -44,6 +47,12 @@ public class CursoDetalheService {
         int duracaoTotal = aulas.stream().mapToInt(CursoDetalheResponse.AulaItem::duracaoSegundos).sum();
         CursoDetalheResponse.Autor autor = buscarAutor(curso.autorId);
 
+        // BE-11: "iniciado" diz se o usuário já se inscreveu; o link dos materiais
+        // só vai para quem pode acessar os conteúdos (inscrito, professor autor ou admin).
+        Usuario usuario = acessoCursoService.usuarioAtual();
+        boolean iniciado = acessoCursoService.estaInscrito(usuario, curso);
+        boolean podeAcessar = acessoCursoService.podeAcessarConteudo(usuario, curso);
+
         return new CursoDetalheResponse(
                 curso.id.toString(),
                 curso.titulo,
@@ -57,7 +66,9 @@ public class CursoDetalheService {
                 aulas.size(),
                 totalConteudos,
                 duracaoTotal,
-                aulas);
+                aulas,
+                CursoDetalheResponse.MaterialItem.listar(curso.aulas, podeAcessar),
+                iniciado);
     }
 
     // Retorna null se o autor não existir mais; a página continua funcionando.

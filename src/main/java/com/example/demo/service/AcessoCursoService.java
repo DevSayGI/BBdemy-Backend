@@ -13,8 +13,8 @@ import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
 import org.bson.types.ObjectId;
 
-// Regras de quem pode ver um curso (BE-11). Mesma regra do fórum (BE-10A):
-// ADMIN vê qualquer curso, PROFESSOR vê os cursos que criou e ALUNO precisa estar inscrito.
+// Regras de quem pode ver os conteúdos de um curso (BE-11). Mesma regra do fórum (BE-10A):
+// ADMIN vê qualquer curso, PROFESSOR vê os cursos que criou e os demais precisam estar inscritos.
 @ApplicationScoped
 public class AcessoCursoService {
 
@@ -27,52 +27,52 @@ public class AcessoCursoService {
     @Inject
     SecurityIdentity identity;
 
-    public Curso buscarCurso(String courseId) {
+    // Só cursos aprovados na curadoria ficam disponíveis para inscrição.
+    public Curso buscarCursoAprovado(String courseId) {
         if (courseId == null || !ObjectId.isValid(courseId)) {
             throw new BadRequestException("courseId deve ser um ObjectId válido.");
         }
         Curso curso = cursoRepository.findById(new ObjectId(courseId));
-        if (curso == null) {
+        if (curso == null || curso.status != StatusCurso.APROVADO) {
             throw new NotFoundException("Curso não encontrado.");
         }
         return curso;
     }
 
-    // Só cursos aprovados na curadoria ficam disponíveis para inscrição.
-    public Curso buscarCursoAprovado(String courseId) {
-        Curso curso = buscarCurso(courseId);
-        if (curso.status != StatusCurso.APROVADO) {
-            throw new NotFoundException("Curso não encontrado.");
+    // Usuário do token; null se o token não corresponde a um usuário cadastrado.
+    public Usuario usuarioAtual() {
+        if (identity.isAnonymous()) {
+            return null;
         }
-        return curso;
+        String email = identity.getPrincipal().getName();
+        return email == null
+                ? null
+                : Usuario.find("email", email.trim().toLowerCase()).firstResult();
     }
 
     public Usuario usuarioAutenticado() {
-        String email = identity.getPrincipal().getName();
-        Usuario usuario = email == null
-                ? null
-                : Usuario.find("email", email.trim().toLowerCase()).firstResult();
+        Usuario usuario = usuarioAtual();
         if (usuario == null) {
             throw new ForbiddenException("Usuário autenticado não está cadastrado.");
         }
         return usuario;
     }
 
-    // Garante que o usuário pode ver as aulas e materiais do curso.
-    // ADMIN e o professor autor também veem cursos ainda em revisão (para a curadoria e a pré-visualização).
-    // Para os demais, um curso não aprovado se comporta como inexistente (404), igual ao catálogo.
-    public void validarAcessoAoConteudo(Usuario usuario, Curso curso) {
-        boolean admin = identity.hasRole("ADMIN");
-        boolean autor = identity.hasRole("PROFESSOR") && usuario.id.toString().equals(curso.autorId);
-        if (admin || autor) {
-            return;
+    public boolean estaInscrito(Usuario usuario, Curso curso) {
+        return usuario != null
+                && inscricaoRepository.existeParaUsuarioECurso(usuario.id.toString(), curso.id.toString());
+    }
+
+    public boolean podeAcessarConteudo(Usuario usuario, Curso curso) {
+        if (identity.hasRole("ADMIN")) {
+            return true;
         }
-        if (curso.status != StatusCurso.APROVADO) {
-            throw new NotFoundException("Curso não encontrado.");
+        if (usuario == null) {
+            return false;
         }
-        if (inscricaoRepository.existeParaUsuarioECurso(usuario.id.toString(), curso.id.toString())) {
-            return;
+        if (identity.hasRole("PROFESSOR") && usuario.id.toString().equals(curso.autorId)) {
+            return true;
         }
-        throw new ForbiddenException("Você precisa se inscrever no curso para acessar os conteúdos.");
+        return estaInscrito(usuario, curso);
     }
 }
