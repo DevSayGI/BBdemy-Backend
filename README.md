@@ -134,7 +134,7 @@ https://nodejs.org/docs/latest/api/
 
 ## Fórum do curso (BE-10A)
 
-O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. O backend não cria inscrições: o fluxo de matrícula deve persistir esse documento.
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /api/v1/courses/{courseId}/enroll` (BE-11, abaixo).
 
 - `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
 - `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
@@ -158,5 +158,42 @@ Exemplo de resposta:
 ```
 
 As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `em`, `respostas`). As datas são persistidas como `criadoEm` e expostas como `em`; IDs de autores são derivados da identidade autenticada, nunca do corpo enviado pelo cliente.
+
+## Inscrição e acesso aos conteúdos (BE-11)
+
+Ambos os endpoints exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
+
+- `POST /api/v1/courses/{courseId}/enroll` inscreve o usuário autenticado num curso aprovado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito; curso inexistente ou não aprovado retorna `404`.
+- `GET /api/v1/courses/{courseId}/contents` retorna as aulas e os materiais do curso, ordenados por `ordem`, incluindo o `urlMaterial` de cada conteúdo (o `embedding` não é exposto).
+
+Regra de acesso aos conteúdos (a mesma do fórum):
+
+| Quem | Acesso |
+|---|---|
+| `ADMIN` | qualquer curso, inclusive em revisão (para a curadoria) |
+| `PROFESSOR` autor do curso | o próprio curso, inclusive em revisão |
+| Demais usuários | somente curso aprovado e com inscrição; sem inscrição → `403` |
+
+Exemplo de resposta de `GET /api/v1/courses/{courseId}/contents`:
+
+```json
+{
+  "cursoId": "665f...",
+  "titulo": "Introdução a Java",
+  "totalAulas": 1,
+  "totalConteudos": 2,
+  "aulas": [
+    {
+      "id": "665f...",
+      "titulo": "Aula 1",
+      "ordem": 1,
+      "conteudos": [
+        { "id": "665f...", "titulo": "Vídeo", "tipo": "VIDEO", "ordem": 1, "urlMaterial": "https://...", "duracaoSegundos": 600, "resumo": null },
+        { "id": "665f...", "titulo": "Apostila", "tipo": "TEXTO", "ordem": 2, "urlMaterial": "https://...", "duracaoSegundos": 0, "resumo": null }
+      ]
+    }
+  ]
+}
+```
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
