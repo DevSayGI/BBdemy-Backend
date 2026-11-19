@@ -5,6 +5,7 @@ import com.example.demo.model.Curso;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
@@ -20,16 +21,24 @@ public class CursoDetalheService {
     @Inject
     CursoRepository cursoRepository;
 
-    // Só cursos publicados têm detalhes visíveis, igual ao catálogo.
-    public CursoDetalheResponse buscarPublicado(String id) {
+    public CursoDetalheResponse buscar(String id, SecurityIdentity identity) {
         if (id == null || !ObjectId.isValid(id)) {
             throw new BadRequestException("id deve ser um ObjectId válido.");
         }
 
         Curso curso = cursoRepository.findById(new ObjectId(id));
-        if (curso == null || curso.status != StatusCurso.APROVADO) {
+        if (curso == null) {
             throw new NotFoundException("Curso não encontrado.");
         }
+        StatusCurso status = curso.status == null ? StatusCurso.RASCUNHO : curso.status.canonico();
+        if (status != StatusCurso.PUBLICADO && !podeVerNaoPublicado(curso, identity)) {
+            throw new NotFoundException("Curso não encontrado.");
+        }
+
+        return resposta(curso);
+    }
+
+    public CursoDetalheResponse resposta(Curso curso) {
 
         // As aulas ficam embutidas no curso (Curso -> Aula -> Conteudo).
         List<CursoDetalheResponse.AulaItem> aulas = curso.aulas == null
@@ -49,15 +58,32 @@ public class CursoDetalheService {
                 curso.titulo,
                 curso.descricao,
                 curso.categoria,
-                curso.status,
+                (curso.status == null ? StatusCurso.RASCUNHO : curso.status.canonico()).name(),
                 curso.avaliacaoMedia,
                 curso.autorId,
                 autor == null ? null : autor.nome(),
                 autor,
+                curso.materiais == null ? List.of() : curso.materiais,
+                false,
                 aulas.size(),
                 totalConteudos,
                 duracaoTotal,
                 aulas);
+    }
+
+    private boolean podeVerNaoPublicado(Curso curso, SecurityIdentity identity) {
+        if (identity.hasRole("ADMIN")) {
+            return true;
+        }
+        if (!identity.hasRole("PROFESSOR") || curso.autorId == null) {
+            return false;
+        }
+        String email = identity.getPrincipal().getName();
+        if (email == null) {
+            return false;
+        }
+        Usuario usuario = Usuario.find("email", email.trim().toLowerCase()).firstResult();
+        return usuario != null && usuario.id.toString().equals(curso.autorId);
     }
 
     // Retorna null se o autor não existir mais; a página continua funcionando.

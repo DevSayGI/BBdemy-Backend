@@ -6,7 +6,9 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 
 import com.example.demo.model.Curso;
+import com.example.demo.model.Perfil;
 import com.example.demo.model.StatusCurso;
+import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -22,15 +24,24 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class CuradoriaResourceTest {
 
+    private static final String PROFESSOR_EMAIL = "professor.be10@teste.com";
+
     @Inject
     CursoRepository cursoRepository;
 
     private final List<Curso> cursosTeste = new ArrayList<>();
     private Curso cursoPendente;
+    private Usuario professor;
 
     @BeforeEach
     void setUp() {
-        cursoPendente = criarCurso("Curso pendente BE-10", StatusCurso.PENDENTE);
+        removerProfessorAnterior();
+        professor = new Usuario();
+        professor.nome = "Professor BE-10";
+        professor.email = PROFESSOR_EMAIL;
+        professor.perfil = Perfil.PROFESSOR;
+        professor.persist();
+        cursoPendente = criarCurso("Curso pendente BE-10", StatusCurso.EM_REVISAO);
     }
 
     @AfterEach
@@ -39,19 +50,21 @@ class CuradoriaResourceTest {
                 .filter(curso -> curso.id != null)
                 .forEach(curso -> cursoRepository.deleteById(curso.id));
         cursosTeste.clear();
+        removerProfessorAnterior();
     }
 
     @Test
-    void deveCriarCursoComStatusPendenteMesmoSeRequestEnviarStatus() {
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveCriarCursoComoEmRevisaoEUsarAutorDoToken() {
         String titulo = "Novo curso BE-10 " + new ObjectId();
         given()
                 .contentType("application/json")
                 .body(Map.of(
                         "titulo", titulo,
                         "descricao", "Aguardando curadoria",
-                        "autorId", "autor-teste",
+                        "autorId", "autor-ignorado",
                         "categoria", "Tecnologia",
-                        "status", "APROVADO"))
+                        "status", "EM_REVISAO"))
         .when()
                 .post("/cursos")
         .then()
@@ -61,14 +74,27 @@ class CuradoriaResourceTest {
 
         Curso criado = cursoRepository.find("titulo", titulo).firstResult();
         org.junit.jupiter.api.Assertions.assertNotNull(criado);
-        org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.PENDENTE, criado.status);
+        org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.EM_REVISAO, criado.status);
+        org.junit.jupiter.api.Assertions.assertEquals(professor.id.toString(), criado.autorId);
         cursosTeste.add(criado);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDevePermitirQueProfessorCrieCursoPublicado() {
+        given()
+                .contentType("application/json")
+                .body(Map.of("titulo", "Curso não publicável", "status", "PUBLICADO"))
+        .when()
+                .post("/cursos")
+        .then()
+                .statusCode(400);
     }
 
     @Test
     @TestSecurity(user = "admin-teste", roles = "ADMIN")
     void deveListarSomenteCursosPendentes() {
-        Curso aprovado = criarCurso("Curso aprovado BE-10", StatusCurso.APROVADO);
+        Curso aprovado = criarCurso("Curso aprovado BE-10", StatusCurso.PUBLICADO);
         Curso rejeitado = criarCurso("Curso rejeitado BE-10", StatusCurso.REJEITADO);
 
         given()
@@ -84,7 +110,7 @@ class CuradoriaResourceTest {
 
     @Test
     @TestSecurity(user = "admin-teste", roles = "ADMIN")
-    void deveAprovarCursoEAtualizarRespostaEDocumento() {
+    void deveAprovarCursoSemCorpoEAtualizarRespostaEDocumento() {
         given()
         .when()
                 .post("/cursos/{courseId}/aprovar", cursoPendente.id.toString())
@@ -94,13 +120,30 @@ class CuradoriaResourceTest {
                 .body("status", equalTo("PUBLICADO"));
 
         Curso atualizado = cursoRepository.findById(cursoPendente.id);
-        org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.APROVADO, atualizado.status);
+        org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.PUBLICADO, atualizado.status);
+    }
+
+    @Test
+    @TestSecurity(user = "admin-teste", roles = "ADMIN")
+    void deveAprovarCursoMesmoComCorpoJsonNaoUtilizado() {
+        Curso cursoParaAprovar = criarCurso("Curso para aprovar com JSON", StatusCurso.EM_REVISAO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of("campoArbitrario", "valor"))
+        .when()
+                .post("/cursos/{courseId}/aprovar", cursoParaAprovar.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("PUBLICADO"));
     }
 
     @Test
     @TestSecurity(user = "admin-teste", roles = "ADMIN")
     void deveRejeitarCursoEAtualizarRespostaEDocumento() {
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "O conteúdo precisa de mais detalhes."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", cursoPendente.id.toString())
         .then()
@@ -109,6 +152,18 @@ class CuradoriaResourceTest {
 
         Curso atualizado = cursoRepository.findById(cursoPendente.id);
         org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.REJEITADO, atualizado.status);
+    }
+
+    @Test
+    @TestSecurity(user = "admin-teste", roles = "ADMIN")
+    void rejeitarSemMotivoRetorna400() {
+        given()
+                .contentType("application/json")
+                .body(Map.of())
+        .when()
+                .post("/cursos/{courseId}/rejeitar", cursoPendente.id.toString())
+        .then()
+                .statusCode(400);
     }
 
     @Test
@@ -127,6 +182,8 @@ class CuradoriaResourceTest {
                 .statusCode(403);
 
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "Motivo de rejeição para testar autorização."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", cursoPendente.id.toString())
         .then()
@@ -148,6 +205,8 @@ class CuradoriaResourceTest {
                 .statusCode(401);
 
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "Motivo de rejeição para testar autenticação."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", cursoPendente.id.toString())
         .then()
@@ -166,6 +225,8 @@ class CuradoriaResourceTest {
                 .statusCode(404);
 
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "Motivo de rejeição para curso inexistente."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", idInexistente)
         .then()
@@ -178,6 +239,8 @@ class CuradoriaResourceTest {
                 .statusCode(400);
 
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "Motivo de rejeição para id inválido."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", "id-invalido")
         .then()
@@ -187,8 +250,8 @@ class CuradoriaResourceTest {
     @Test
     @TestSecurity(user = "admin-teste", roles = "ADMIN")
     void endpointsQueRetornamCursoIncluemStatus() {
-        Curso cursoPublico = criarCurso("Curso aprovado para DTO", StatusCurso.APROVADO);
-        Curso cursoParaRejeitar = criarCurso("Curso pendente para rejeição", StatusCurso.PENDENTE);
+        Curso cursoPublico = criarCurso("Curso aprovado para DTO", StatusCurso.PUBLICADO);
+        Curso cursoParaRejeitar = criarCurso("Curso pendente para rejeição", StatusCurso.EM_REVISAO);
 
         given()
         .when()
@@ -205,6 +268,8 @@ class CuradoriaResourceTest {
                 .body("status", equalTo("PUBLICADO"));
 
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "O conteúdo precisa de mais detalhes."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", cursoParaRejeitar.id.toString())
         .then()
@@ -216,20 +281,20 @@ class CuradoriaResourceTest {
                 .get("/cursos")
         .then()
                 .statusCode(200)
-                .body("find { it.id == '%s' }.status".formatted(cursoPublico.id), equalTo("APROVADO"));
+                .body("find { it.id == '%s' }.status".formatted(cursoPublico.id), equalTo("PUBLICADO"));
 
         given()
         .when()
                 .get("/cursos/{id}", cursoPublico.id.toString())
         .then()
                 .statusCode(200)
-                .body("status", equalTo("APROVADO"));
+                .body("status", equalTo("PUBLICADO"));
     }
 
     @Test
     @TestSecurity(user = "admin-teste", roles = "ADMIN")
     void naoDeveAvaliarCursoForaDeRevisao() {
-        Curso aprovado = criarCurso("Curso já aprovado", StatusCurso.APROVADO);
+        Curso aprovado = criarCurso("Curso já aprovado", StatusCurso.PUBLICADO);
 
         given()
         .when()
@@ -238,18 +303,89 @@ class CuradoriaResourceTest {
                 .statusCode(400);
 
         given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "O curso precisa de uma revisão completa."))
         .when()
                 .post("/cursos/{courseId}/rejeitar", aprovado.id.toString())
         .then()
                 .statusCode(400);
     }
 
+    @Test
+    @TestSecurity(user = "admin-teste", roles = "ADMIN")
+    void deveListarFilaNoFormatoEsperadoPeloPainelAdmin() {
+        given()
+        .when()
+                .get("/admin/cursos?status=EM_REVISAO")
+        .then()
+                .statusCode(200)
+                .body("id", hasItem(cursoPendente.id.toString()))
+                .body("find { it.id == '%s' }.titulo".formatted(cursoPendente.id), equalTo(cursoPendente.titulo))
+                .body("find { it.id == '%s' }.instrutor".formatted(cursoPendente.id), equalTo(professor.nome))
+                .body("find { it.id == '%s' }.dataSubmissao".formatted(cursoPendente.id), not(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveListarCursosDoProfessorEmTodosOsStatus() {
+        Curso rascunho = criarCurso("Rascunho do professor", StatusCurso.RASCUNHO);
+        Curso publicado = criarCurso("Publicado do professor", StatusCurso.PUBLICADO);
+        Curso rejeitado = criarCurso("Rejeitado do professor", StatusCurso.REJEITADO);
+
+        given()
+        .when()
+                .get("/instrutores/me/cursos")
+        .then()
+                .statusCode(200)
+                .body("id", hasItem(cursoPendente.id.toString()))
+                .body("id", hasItem(rascunho.id.toString()))
+                .body("id", hasItem(publicado.id.toString()))
+                .body("id", hasItem(rejeitado.id.toString()))
+                .body("find { it.id == '%s' }.status".formatted(cursoPendente.id), equalTo("EM_REVISAO"))
+                .body("find { it.id == '%s' }.alunosInscritos".formatted(cursoPendente.id), equalTo(0));
+    }
+
+    @Test
+    @TestSecurity(user = "admin-teste", roles = "ADMIN")
+    void deveLerStatusLegadosNaFilaEEmitirStatusAngular() {
+        Curso legadoDraft = criarCurso("Curso legado DRAFT", StatusCurso.DRAFT);
+        Curso legadoPending = criarCurso("Curso legado PENDENTE", StatusCurso.PENDENTE);
+        Curso legadoPublished = criarCurso("Curso legado PUBLISHED", StatusCurso.PUBLISHED);
+        Curso legadoApproved = criarCurso("Curso legado APROVADO", StatusCurso.APROVADO);
+
+        given()
+        .when()
+                .get("/admin/cursos?status=EM_REVISAO")
+        .then()
+                .statusCode(200)
+                .body("id", hasItem(legadoDraft.id.toString()))
+                .body("id", hasItem(legadoPending.id.toString()))
+                .body("id", not(hasItem(legadoPublished.id.toString())))
+                .body("id", not(hasItem(legadoApproved.id.toString())));
+
+        given()
+        .when()
+                .get("/cursos")
+        .then()
+                .statusCode(200)
+                .body("find { it.id == '%s' }.status".formatted(legadoPublished.id), equalTo("PUBLICADO"))
+                .body("find { it.id == '%s' }.status".formatted(legadoApproved.id), equalTo("PUBLICADO"));
+    }
+
     private Curso criarCurso(String titulo, StatusCurso status) {
         Curso curso = new Curso();
         curso.titulo = titulo + " " + new ObjectId();
         curso.status = status;
+        curso.autorId = professor.id.toString();
         cursoRepository.persist(curso);
         cursosTeste.add(curso);
         return curso;
+    }
+
+    private void removerProfessorAnterior() {
+        Usuario anterior = Usuario.find("email", PROFESSOR_EMAIL).firstResult();
+        if (anterior != null) {
+            anterior.delete();
+        }
     }
 }

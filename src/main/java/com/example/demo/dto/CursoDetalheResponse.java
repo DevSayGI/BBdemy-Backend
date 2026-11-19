@@ -2,7 +2,7 @@ package com.example.demo.dto;
 
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
-import com.example.demo.model.StatusCurso;
+import com.example.demo.model.MaterialCurso;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -14,11 +14,13 @@ public record CursoDetalheResponse(
         String titulo,
         String descricao,
         String categoria,
-        StatusCurso status,
+        String status,
         Double avaliacaoMedia,
         String autorId,
         String instrutor,
         Autor autor,
+        List<MaterialCurso> materiais,
+        boolean iniciado,
         int totalAulas,
         int totalConteudos,
         int duracaoTotalSegundos,
@@ -31,7 +33,7 @@ public record CursoDetalheResponse(
             String id,
             String titulo,
             int ordem,
-            Conteudo.Tipo tipo,
+            String tipo,
             String videoUrl,
             Integer duracaoMin,
             int duracaoSegundos,
@@ -51,14 +53,21 @@ public record CursoDetalheResponse(
                     .findFirst()
                     .orElse(null);
             int duracaoSegundos = ordenados.stream().mapToInt(c -> c.duracaoSegundos).sum();
+            String tipo = aula.tipo != null
+                    ? aula.tipo
+                    : video == null ? Conteudo.Tipo.TEXTO.name() : Conteudo.Tipo.VIDEO.name();
+            String videoUrl = aula.videoUrl != null ? aula.videoUrl : video == null ? null : video.urlMaterial;
+            Integer duracaoMin = aula.duracaoMin != null
+                    ? aula.duracaoMin
+                    : duracaoSegundos == 0 ? null : (duracaoSegundos + 59) / 60;
 
             return new AulaItem(
                     aula.id == null ? null : aula.id.toString(),
                     aula.titulo,
                     aula.ordem,
-                    video == null ? Conteudo.Tipo.TEXTO : Conteudo.Tipo.VIDEO,
-                    video == null ? null : video.urlMaterial,
-                    duracaoSegundos == 0 ? null : (duracaoSegundos + 59) / 60,
+                    tipo,
+                    videoUrl,
+                    duracaoMin,
                     duracaoSegundos,
                     ordenados.stream().map(ConteudoItem::from).toList());
         }

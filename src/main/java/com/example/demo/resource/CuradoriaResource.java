@@ -1,10 +1,12 @@
 package com.example.demo.resource;
 
 import com.example.demo.dto.CursoResponse;
+import com.example.demo.dto.RejeitarCursoRequest;
 import com.example.demo.service.CuradoriaService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -38,7 +40,10 @@ public class CuradoriaResource {
     @POST
     @Path("/{courseId}/rejeitar")
     @RolesAllowed({"ADMIN"})
-    public CursoResponse rejeitar(@PathParam("courseId") String courseId) {
-        return curadoriaService.rejeitar(courseId);
+    @Consumes(MediaType.APPLICATION_JSON)
+    public CursoResponse rejeitar(
+            @PathParam("courseId") String courseId,
+            RejeitarCursoRequest request) {
+        return curadoriaService.rejeitar(courseId, request == null ? null : request.motivo());
     }
 }

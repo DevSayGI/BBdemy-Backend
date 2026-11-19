@@ -1,8 +1,10 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.CursoResponse;
+import com.example.demo.dto.CursoPendenteResponse;
 import com.example.demo.model.Curso;
 import com.example.demo.model.StatusCurso;
+import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -25,15 +27,31 @@ public class CuradoriaService {
                 .toList();
     }
 
-    public CursoResponse aprovar(String courseId) {
-        return atualizarStatus(courseId, StatusCurso.APROVADO);
+    public List<CursoPendenteResponse> listar(String statusRecebido) {
+        StatusCurso status = StatusCurso.deApi(statusRecebido);
+        return cursoRepository.findByStatus(status)
+                .list()
+                .stream()
+                .map(this::paraPendente)
+                .toList();
     }
 
-    public CursoResponse rejeitar(String courseId) {
-        return atualizarStatus(courseId, StatusCurso.REJEITADO);
+    public CursoResponse aprovar(String courseId) {
+        return atualizarStatus(courseId, StatusCurso.PUBLICADO);
+    }
+
+    public CursoResponse rejeitar(String courseId, String motivo) {
+        if (motivo == null || motivo.trim().length() < 10) {
+            throw new BadRequestException("O motivo da rejeição deve ter ao menos 10 caracteres.");
+        }
+        return atualizarStatus(courseId, StatusCurso.REJEITADO, motivo.trim());
     }
 
     private CursoResponse atualizarStatus(String courseId, StatusCurso status) {
+        return atualizarStatus(courseId, status, null);
+    }
+
+    private CursoResponse atualizarStatus(String courseId, StatusCurso status, String motivo) {
         if (courseId == null || !ObjectId.isValid(courseId)) {
             throw new BadRequestException("courseId deve ser um ObjectId válido.");
         }
@@ -43,12 +61,26 @@ public class CuradoriaService {
             throw new NotFoundException("Curso não encontrado.");
         }
 
-        if (curso.status != StatusCurso.PENDENTE) {
+        if (curso.status == null || curso.status.canonico() != StatusCurso.EM_REVISAO) {
             throw new BadRequestException("Somente cursos em revisão podem ser avaliados.");
         }
 
         curso.status = status;
+        curso.motivoRejeicao = motivo;
         cursoRepository.update(curso);
         return CursoResponse.from(curso);
+    }
+
+    private CursoPendenteResponse paraPendente(Curso curso) {
+        Usuario autor = curso.autorId == null || !ObjectId.isValid(curso.autorId)
+                ? null
+                : Usuario.findById(new ObjectId(curso.autorId));
+        return new CursoPendenteResponse(
+                curso.id == null ? null : curso.id.toString(),
+                curso.titulo,
+                autor == null ? "" : autor.nome,
+                autor == null || autor.matricula == null ? "" : autor.matricula,
+                "",
+                curso.enviadoEm != null ? curso.enviadoEm : curso.criadoEm);
     }
 }
