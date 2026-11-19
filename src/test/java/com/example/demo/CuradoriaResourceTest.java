@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.example.demo.model.Curso;
 import com.example.demo.model.Perfil;
@@ -70,12 +71,19 @@ class CuradoriaResourceTest {
         .then()
                 .statusCode(201)
                 .body("titulo", equalTo(titulo))
-                .body("status", equalTo("EM_REVISAO"));
+                .body("status", equalTo("EM_REVISAO"))
+                .body("enviadoEm", not(nullValue()))
+                .body("historico[0].tipo", equalTo("CRIADO"))
+                .body("historico[1].tipo", equalTo("ENVIADO"))
+                .body("historico[1].em", not(nullValue()));
 
         Curso criado = cursoRepository.find("titulo", titulo).firstResult();
         org.junit.jupiter.api.Assertions.assertNotNull(criado);
         org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.EM_REVISAO, criado.status);
         org.junit.jupiter.api.Assertions.assertEquals(professor.id.toString(), criado.autorId);
+        org.junit.jupiter.api.Assertions.assertNotNull(criado.enviadoEm);
+        org.junit.jupiter.api.Assertions.assertEquals("CRIADO", criado.historico.get(0).tipo);
+        org.junit.jupiter.api.Assertions.assertEquals("ENVIADO", criado.historico.get(1).tipo);
         cursosTeste.add(criado);
     }
 
@@ -121,6 +129,17 @@ class CuradoriaResourceTest {
 
         Curso atualizado = cursoRepository.findById(cursoPendente.id);
         org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.PUBLICADO, atualizado.status);
+        org.junit.jupiter.api.Assertions.assertEquals("APROVADO", atualizado.historico.get(1).tipo);
+        org.junit.jupiter.api.Assertions.assertNotNull(atualizado.historico.get(1).em);
+
+        given()
+        .when()
+                .get("/cursos/{id}", cursoPendente.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("PUBLICADO"))
+                .body("historico[2].tipo", equalTo("APROVADO"))
+                .body("historico[2].em", not(nullValue()));
     }
 
     @Test
@@ -152,6 +171,28 @@ class CuradoriaResourceTest {
 
         Curso atualizado = cursoRepository.findById(cursoPendente.id);
         org.junit.jupiter.api.Assertions.assertEquals(StatusCurso.REJEITADO, atualizado.status);
+        org.junit.jupiter.api.Assertions.assertEquals("O conteúdo precisa de mais detalhes.", atualizado.motivoRejeicao);
+        org.junit.jupiter.api.Assertions.assertEquals("REJEITADO", atualizado.historico.get(1).tipo);
+        org.junit.jupiter.api.Assertions.assertNotNull(atualizado.historico.get(1).em);
+
+        given()
+        .when()
+                .get("/cursos/{id}", cursoPendente.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("REJEITADO"))
+                .body("historico[2].tipo", equalTo("REJEITADO"))
+                .body("historico[2].motivo", equalTo("O conteúdo precisa de mais detalhes."))
+                .body("historico[2].em", not(nullValue()));
+
+        given()
+        .when()
+                .get("/admin/cursos?status=REJEITADO")
+        .then()
+                .statusCode(200)
+                .body("find { it.id == '%s' }.dataDecisao".formatted(cursoPendente.id), not(nullValue()))
+                .body("find { it.id == '%s' }.decisaoPor".formatted(cursoPendente.id), equalTo("Curadoria"))
+                .body("find { it.id == '%s' }.motivoRejeicao".formatted(cursoPendente.id), equalTo("O conteúdo precisa de mais detalhes."));
     }
 
     @Test
@@ -342,7 +383,38 @@ class CuradoriaResourceTest {
                 .body("id", hasItem(publicado.id.toString()))
                 .body("id", hasItem(rejeitado.id.toString()))
                 .body("find { it.id == '%s' }.status".formatted(cursoPendente.id), equalTo("EM_REVISAO"))
+                .body("find { it.id == '%s' }.status".formatted(rejeitado.id), equalTo("REJEITADO"))
                 .body("find { it.id == '%s' }.alunosInscritos".formatted(cursoPendente.id), equalTo(0));
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void devePreservarTodoHistoricoAoReenviarUmaVersaoRejeitada() {
+        cursoPendente.status = StatusCurso.REJEITADO;
+        cursoPendente.motivoRejeicao = "Ajustar conteúdo.";
+        cursoPendente.registrarEvento("REJEITADO", java.time.Instant.now(), "Curadoria", cursoPendente.motivoRejeicao);
+        cursoRepository.update(cursoPendente);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", cursoPendente.titulo + " v2",
+                        "descricao", "Versão revisada",
+                        "categoria", "Tecnologia",
+                        "status", "EM_REVISAO"))
+        .when()
+                .put("/cursos/{id}", cursoPendente.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("EM_REVISAO"))
+                .body("historico", org.hamcrest.Matchers.hasSize(4))
+                .body("historico[0].tipo", equalTo("CRIADO"))
+                .body("historico[1].tipo", equalTo("ENVIADO"))
+                .body("historico[2].tipo", equalTo("REJEITADO"))
+                .body("historico[3].tipo", equalTo("ENVIADO"));
+
+        Curso atualizado = cursoRepository.findById(cursoPendente.id);
+        org.junit.jupiter.api.Assertions.assertEquals(3, atualizado.historico.size());
     }
 
     @Test
@@ -377,6 +449,10 @@ class CuradoriaResourceTest {
         curso.titulo = titulo + " " + new ObjectId();
         curso.status = status;
         curso.autorId = professor.id.toString();
+        if (status == StatusCurso.EM_REVISAO) {
+            curso.enviadoEm = java.time.Instant.now();
+            curso.registrarEvento("ENVIADO", curso.enviadoEm, professor.nome, null);
+        }
         cursoRepository.persist(curso);
         cursosTeste.add(curso);
         return curso;

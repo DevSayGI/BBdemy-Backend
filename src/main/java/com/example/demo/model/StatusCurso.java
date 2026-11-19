@@ -13,9 +13,9 @@ public enum StatusCurso {
 
     public StatusCurso canonico() {
         return switch (this) {
-            case DRAFT, PENDENTE -> EM_REVISAO;
+            case PENDENTE -> EM_REVISAO;
             case PUBLISHED, APROVADO -> PUBLICADO;
-            case ARCHIVED -> RASCUNHO;
+            case ARCHIVED, DRAFT -> RASCUNHO;
             default -> this;
         };
     }

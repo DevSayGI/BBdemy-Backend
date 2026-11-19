@@ -3,6 +3,7 @@ package com.example.demo.dto;
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.MaterialCurso;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -24,9 +25,14 @@ public record CursoDetalheResponse(
         int totalAulas,
         int totalConteudos,
         int duracaoTotalSegundos,
-        List<AulaItem> aulas) {
+        List<AulaItem> aulas,
+        Instant enviadoEm,
+        List<HistoricoItem> historico) {
 
     public record Autor(String id, String nome) {
+    }
+
+    public record HistoricoItem(String tipo, Instant em, String por, String motivo) {
     }
 
     public record AulaItem(

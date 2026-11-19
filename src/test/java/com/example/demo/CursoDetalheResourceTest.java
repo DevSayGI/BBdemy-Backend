@@ -66,6 +66,10 @@ class CursoDetalheResourceTest {
         curso.avaliacaoMedia = 4.5;
         curso.autorId = autor.id.toString();
         curso.status = StatusCurso.APROVADO;
+        curso.criadoEm = Instant.parse("2026-09-28T15:00:00Z");
+        curso.enviadoEm = Instant.parse("2026-10-02T12:00:00Z");
+        curso.registrarEvento("ENVIADO", curso.enviadoEm, autor.nome, null);
+        curso.registrarEvento("APROVADO", Instant.parse("2026-10-03T12:00:00Z"), "Curadoria", null);
 
         // Aulas e conteúdos inseridos fora de ordem para conferir a ordenação.
         Aula aula2 = criarAula("Aula 2", 2);
@@ -99,9 +103,11 @@ class CursoDetalheResourceTest {
                 .statusCode(200)
                 .body("id", equalTo(curso.id.toString()))
                 .body("titulo", equalTo("Curso de teste BE-6"))
+                .body("enviadoEm", nullValue())
                 .body("descricao", equalTo("Descrição completa do curso"))
                 .body("categoria", equalTo("Tecnologia"))
                 .body("status", equalTo("PUBLICADO"))
+                .body("historico", hasSize(0))
                 .body("autor.nome", equalTo("Professora Teste BE-6"))
                 .body("instrutor", equalTo("Professora Teste BE-6"))
                 .body("autorId", equalTo(autor.id.toString()))
@@ -220,7 +226,30 @@ class CursoDetalheResourceTest {
                 .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
-                .body("status", equalTo("EM_REVISAO"));
+                .body("status", equalTo("EM_REVISAO"))
+                .body("enviadoEm", equalTo("2026-10-02T12:00:00Z"))
+                .body("historico", hasSize(3))
+                .body("historico[0].tipo", equalTo("CRIADO"))
+                .body("historico[1].tipo", equalTo("ENVIADO"))
+                .body("historico[2].tipo", equalTo("APROVADO"));
+    }
+
+    @Test
+    void deveIncluirCriacaoEEnvioQuandoHistoricoLegadoEstaVazio() {
+        curso.status = StatusCurso.EM_REVISAO;
+        curso.historico.clear();
+        cursoRepository.update(curso);
+
+        given()
+                .auth().oauth2(tokenProfessor)
+        .when()
+                .get("/cursos/{id}", curso.id.toString())
+        .then()
+                .statusCode(200)
+                .body("historico", hasSize(2))
+                .body("historico[0].tipo", equalTo("CRIADO"))
+                .body("historico[1].tipo", equalTo("ENVIADO"))
+                .body("historico[1].em", equalTo("2026-10-02T12:00:00Z"));
     }
 
     @Test

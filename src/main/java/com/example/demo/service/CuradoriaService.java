@@ -6,10 +6,12 @@ import com.example.demo.model.Curso;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import java.time.Instant;
 import java.util.List;
 import org.bson.types.ObjectId;
 
@@ -18,6 +20,9 @@ public class CuradoriaService {
 
     @Inject
     CursoRepository cursoRepository;
+
+    @Inject
+    SecurityIdentity identity;
 
     public List<CursoResponse> listarPendentes() {
         return cursoRepository.findPending()
@@ -67,6 +72,11 @@ public class CuradoriaService {
 
         curso.status = status;
         curso.motivoRejeicao = motivo;
+        curso.registrarEvento(
+                status == StatusCurso.PUBLICADO ? "APROVADO" : "REJEITADO",
+                Instant.now(),
+                nomeCurador(),
+                motivo);
         cursoRepository.update(curso);
         return CursoResponse.from(curso);
     }
@@ -75,12 +85,29 @@ public class CuradoriaService {
         Usuario autor = curso.autorId == null || !ObjectId.isValid(curso.autorId)
                 ? null
                 : Usuario.findById(new ObjectId(curso.autorId));
+        Curso.EventoHistorico decisao = curso.historico == null
+                ? null
+                : curso.historico.stream()
+                        .filter(evento -> "APROVADO".equals(evento.tipo) || "REJEITADO".equals(evento.tipo))
+                        .reduce((anterior, atual) -> atual)
+                        .orElse(null);
         return new CursoPendenteResponse(
                 curso.id == null ? null : curso.id.toString(),
                 curso.titulo,
                 autor == null ? "" : autor.nome,
                 autor == null || autor.matricula == null ? "" : autor.matricula,
                 "",
-                curso.enviadoEm != null ? curso.enviadoEm : curso.criadoEm);
+                curso.enviadoEm != null ? curso.enviadoEm : curso.criadoEm,
+                decisao == null ? null : decisao.em,
+                decisao == null ? null : decisao.por,
+                curso.motivoRejeicao);
+    }
+
+    private String nomeCurador() {
+        String email = identity.getPrincipal().getName();
+        Usuario curador = email == null
+                ? null
+                : Usuario.find("email", email.trim().toLowerCase()).firstResult();
+        return curador == null || curador.nome == null || curador.nome.isBlank() ? "Curadoria" : curador.nome;
     }
 }

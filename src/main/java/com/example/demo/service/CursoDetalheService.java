@@ -10,6 +10,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -31,15 +32,19 @@ public class CursoDetalheService {
             throw new NotFoundException("Curso não encontrado.");
         }
         StatusCurso status = curso.status == null ? StatusCurso.RASCUNHO : curso.status.canonico();
-        if (status != StatusCurso.PUBLICADO && !podeVerNaoPublicado(curso, identity)) {
+        boolean podeVerInformacoesDeEnvio = podeVerNaoPublicado(curso, identity);
+        if (status != StatusCurso.PUBLICADO && !podeVerInformacoesDeEnvio) {
             throw new NotFoundException("Curso não encontrado.");
         }
 
-        return resposta(curso);
+        return resposta(curso, podeVerInformacoesDeEnvio);
     }
 
     public CursoDetalheResponse resposta(Curso curso) {
+        return resposta(curso, true);
+    }
 
+    private CursoDetalheResponse resposta(Curso curso, boolean incluirEnviadoEm) {
         // As aulas ficam embutidas no curso (Curso -> Aula -> Conteudo).
         List<CursoDetalheResponse.AulaItem> aulas = curso.aulas == null
                 ? List.of()
@@ -52,6 +57,36 @@ public class CursoDetalheService {
         int totalConteudos = aulas.stream().mapToInt(a -> a.conteudos().size()).sum();
         int duracaoTotal = aulas.stream().mapToInt(CursoDetalheResponse.AulaItem::duracaoSegundos).sum();
         CursoDetalheResponse.Autor autor = buscarAutor(curso.autorId);
+        List<CursoDetalheResponse.HistoricoItem> historico = new ArrayList<>();
+        if (incluirEnviadoEm) {
+            if (curso.historico != null) {
+                historico.addAll(curso.historico.stream()
+                        .map(evento -> new CursoDetalheResponse.HistoricoItem(
+                                evento.tipo,
+                                evento.em,
+                                evento.por,
+                                evento.motivo))
+                        .toList());
+            }
+            if (curso.criadoEm != null && historico.stream().noneMatch(evento -> "CRIADO".equals(evento.tipo()))) {
+                historico.add(0, new CursoDetalheResponse.HistoricoItem(
+                        "CRIADO",
+                        curso.criadoEm,
+                        autor == null ? "Instrutor" : autor.nome(),
+                        null));
+            }
+            if (curso.enviadoEm != null && historico.stream()
+                    .noneMatch(evento -> "ENVIADO".equals(evento.tipo()) && curso.enviadoEm.equals(evento.em()))) {
+                historico.add(new CursoDetalheResponse.HistoricoItem(
+                        "ENVIADO",
+                        curso.enviadoEm,
+                        autor == null ? "Instrutor" : autor.nome(),
+                        null));
+            }
+            historico.sort(Comparator.comparing(
+                    CursoDetalheResponse.HistoricoItem::em,
+                    Comparator.nullsFirst(Comparator.naturalOrder())));
+        }
 
         return new CursoDetalheResponse(
                 curso.id.toString(),
@@ -68,7 +103,9 @@ public class CursoDetalheService {
                 aulas.size(),
                 totalConteudos,
                 duracaoTotal,
-                aulas);
+                aulas,
+                incluirEnviadoEm ? curso.enviadoEm : null,
+                historico);
     }
 
     private boolean podeVerNaoPublicado(Curso curso, SecurityIdentity identity) {

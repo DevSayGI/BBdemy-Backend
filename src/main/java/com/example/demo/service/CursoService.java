@@ -79,6 +79,7 @@ public class CursoService {
             curso = new Curso();
             curso.autorId = usuario.id.toString();
             curso.criadoEm = Instant.now();
+            curso.registrarEvento("CRIADO", curso.criadoEm, usuario.nome, null);
         } else {
             if (!ObjectId.isValid(id)) {
                 throw new BadRequestException("id deve ser um ObjectId válido.");
@@ -119,6 +120,7 @@ public class CursoService {
             if (status == StatusCurso.EM_REVISAO) {
                 curso.enviadoEm = Instant.now();
                 curso.motivoRejeicao = null;
+                curso.registrarEvento("ENVIADO", curso.enviadoEm, usuario.nome, null);
             }
         } else if (curso.status == null) {
             curso.status = StatusCurso.RASCUNHO;

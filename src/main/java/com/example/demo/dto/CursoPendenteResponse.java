@@ -8,5 +8,8 @@ public record CursoPendenteResponse(
         String instrutor,
         String matriculaInstrutor,
         String unidade,
-        Instant dataSubmissao) {
+        Instant dataSubmissao,
+        Instant dataDecisao,
+        String decisaoPor,
+        String motivoRejeicao) {
 }
