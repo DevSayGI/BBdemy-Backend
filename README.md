@@ -132,4 +132,43 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
+## Fórum do curso (BE-10A)
+
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. O backend não cria inscrições: o fluxo de matrícula deve persistir esse documento.
+
+- `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
+- `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
+- `POST /cursos/{courseId}/forum/topicos/{topicId}/respostas` adiciona uma resposta e devolve a discussão atualizada.
+
+Exemplo de criação de discussão:
+
+```json
+{
+  "titulo": "Dúvida sobre a aula",
+  "texto": "Como configurar o ambiente para acompanhar a aula?"
+}
+```
+
+Exemplo de resposta:
+
+```json
+{
+  "texto": "Consulte o material complementar da aula."
+}
+```
+
+As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `em`, `respostas`). As datas são persistidas como `criadoEm` e expostas como `em`; IDs de autores são derivados da identidade autenticada, nunca do corpo enviado pelo cliente.
+
+## Cursos, painel do instrutor e curadoria (BE-10)
+
+As rotas retornam arrays JSON, não objetos paginados. No catálogo, `GET /cursos` lista somente cursos `PUBLICADO`; os parâmetros opcionais `page` e `size` continuam disponíveis para paginação. A resposta contém `id`, `titulo`, `descricao`, `aulas`, `categoria`, `avaliacaoMedia` e `status`.
+
+O painel do professor usa `GET /instrutores/me/cursos`, restrito a `PROFESSOR` ou `ADMIN`. O backend identifica o usuário pelo principal do JWT e retorna apenas cursos cujo `autorId` corresponde ao usuário autenticado, com `id`, `titulo`, `status`, `alunosInscritos` e `avaliacaoMedia`.
+
+A fila de curadoria usa `GET /admin/cursos?status=EM_REVISAO` (somente `ADMIN`) e retorna `id`, `titulo`, `instrutor`, `matriculaInstrutor`, `unidade` e `dataSubmissao`. A aprovação e rejeição são `POST /cursos/{courseId}/aprovar` e `POST /cursos/{courseId}/rejeitar`; a rejeição recebe `{"motivo":"..."}`. A resposta contém os dados do curso e seu novo status.
+
+Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `PENDENTE` são lidos como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`; `ARCHIVED` como `RASCUNHO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
+
+`GET /cursos/{id}` mantém os detalhes publicados visíveis para usuários autenticados. Para cursos ainda não publicados, somente `ADMIN` ou o `PROFESSOR` identificado como autor pode consultar detalhes.
+
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.

@@ -3,11 +3,9 @@ package com.example.demo.resource;
 import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDetalheResponse;
-import com.example.demo.dto.CursoResponse;
-import com.example.demo.model.Curso;
-import com.example.demo.repository.CursoRepository;
 import com.example.demo.service.CursoDetalheService;
 import com.example.demo.service.CursoService;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -22,25 +20,12 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class CursoResource {
 
-    @Inject
-    CursoRepository cursoRepository;
-
     @POST
+    @RolesAllowed({"PROFESSOR", "ADMIN"})
     public Response adicionar(CursoCreateRequest request) {
-        if (request == null
-                || request.titulo() == null
-                || request.titulo().isBlank()) {
-            throw new BadRequestException("O título do curso é obrigatório.");
-        }
-
-        Curso curso = new Curso();
-        curso.titulo = request.titulo().trim();
-        curso.descricao = request.descricao();
-        curso.autorId = request.autorId();
-        curso.categoria = request.categoria();
-        cursoRepository.persist(curso);
+        var curso = cursoService.salvar(request, null);
         return Response.status(Response.Status.CREATED)
-                .entity(CursoResponse.from(curso))
+                .entity(cursoDetalheService.resposta(curso))
                 .build();
     }
 
@@ -51,13 +36,21 @@ public class CursoResource {
 
     @GET
     public List<CursoCatalogoDTO> listar(
-            @QueryParam("page") @DefaultValue("0") int page,
-            @QueryParam("size") @DefaultValue("12") int size) {
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            @QueryParam("page") Integer page,
+            @QueryParam("size") Integer size) {
+        if ((page != null && page < 0)
+                || (size != null && (size < 1 || size > MAX_PAGE_SIZE))) {
             throw new BadRequestException(
                     "page deve ser maior ou igual a zero e size deve estar entre 1 e " + MAX_PAGE_SIZE + ".");
         }
         return cursoService.listarPublicados(page, size);
+    }
+
+    @PUT
+    @Path("/{id}")
+    @RolesAllowed({"PROFESSOR", "ADMIN"})
+    public CursoDetalheResponse editar(@PathParam("id") String id, CursoCreateRequest request) {
+        return cursoDetalheService.resposta(cursoService.salvar(request, id));
     }
 
     @Inject
@@ -68,8 +61,10 @@ public class CursoResource {
     @Path("/{id}")
     @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
     public CursoDetalheResponse detalhar(@PathParam("id") String id) {
-        return cursoDetalheService.buscarPublicado(id);
+        return cursoDetalheService.buscar(id, identity);
     }
 
+    @Inject
+    SecurityIdentity identity;
 
 }

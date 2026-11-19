@@ -27,10 +27,6 @@ public record CursoResponse(
         if (status == null) {
             return null;
         }
-        return switch (status) {
-            case PENDENTE -> "EM_REVISAO";
-            case APROVADO -> "PUBLICADO";
-            case REJEITADO -> "REJEITADO";
-        };
+        return status.canonico().name();
     }
 }
