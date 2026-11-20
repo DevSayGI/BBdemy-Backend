@@ -132,6 +132,23 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
+## Recomendação de cursos com IA (BE-15)
+
+`GET /alunos/me/recomendacoes` (rota do front) devolve até `limite` cursos (padrão 5, máximo 20) no formato `[{ id, titulo, categoria, motivo, origem }]`.
+
+**Modelo de IA:** `all-MiniLM-L6-v2`, pelo LangChain4j (`langchain4j-embeddings-all-minilm-l6-v2-q`). Ele roda dentro do próprio backend: é gratuito, não precisa de chave de API nem de internet, e é carregado no primeiro uso. O serviço `ai/EmbeddingService` é a peça compartilhada da IA e deve ser reaproveitado pela identificação de cursos semelhantes (BE-18).
+
+Como a recomendação é feita:
+
+1. Os cursos em que o usuário se inscreveu viram um vetor (média dos embeddings de título, categoria, descrição e aulas).
+2. Cada curso candidato é comparado com esse vetor (similaridade de cosseno), e os mais parecidos vêm primeiro.
+3. No máximo 3 cursos da mesma categoria, quando há opções de outras categorias (diversidade, seção 2.4.1).
+4. Cada item traz um `motivo` (explicabilidade, seção 2.4.4), por exemplo "Porque você está aprendendo sobre Programação.".
+
+Regras: só cursos `PUBLICADO`; nunca cursos em que o usuário já está inscrito (inclui os concluídos) nem os que ele criou.
+
+**Fallback** (`ai/RecomendacaoFallbackService`, seções 2.4.3 e 2.4.5): sem histórico, com a IA desligada (`bbdemy.ia.habilitada=false`) ou se o modelo falhar, a rota continua respondendo com os cursos mais procurados e, no empate, os mais recentes. Nesse caso `origem` vem `FALLBACK`; com IA, `IA`. O BE-16 completa o fallback com a área e os interesses do funcionário.
+
 ## Fórum do curso (BE-10A)
 
 O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).
