@@ -232,4 +232,23 @@ Exemplo de resposta:
 
 As aulas ainda não têm módulo, então `moduloAtual` vem `null` e o front mostra "Conteúdo do curso".
 
+## Histórico de cursos (BE-13)
+
+`GET /alunos/me/cursos` (rota do front) lista os cursos em que o usuário autenticado se inscreveu, com o progresso de cada um, do último acesso para o mais antigo. Inclui cursos não iniciados, em andamento e concluídos (caso de teste CT10).
+
+- Cada item tem `{ id, titulo, categoria, progresso }`, onde `progresso` é o mesmo objeto do `GET /alunos/me/cursos/{id}/progresso` (BE-12).
+- Um curso que saiu de publicado continua no histórico; um curso apagado sai.
+- Sem inscrições, a resposta é `[]`.
+
+```json
+[
+  {
+    "id": "665f...",
+    "titulo": "Introdução a Java",
+    "categoria": "Tecnologia",
+    "progresso": { "cursoId": "665f...", "percentual": 50, "status": "EM_ANDAMENTO", "...": "..." }
+  }
+]
+```
+
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
