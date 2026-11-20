@@ -167,7 +167,7 @@ O painel do professor usa `GET /instrutores/me/cursos`, restrito a `PROFESSOR` o
 
 A fila de curadoria usa `GET /admin/cursos?status=EM_REVISAO` (somente `ADMIN`) e retorna `id`, `titulo`, `instrutor`, `matriculaInstrutor`, `unidade` e `dataSubmissao`. A aprovação e rejeição são `POST /cursos/{courseId}/aprovar` e `POST /cursos/{courseId}/rejeitar`; a rejeição recebe `{"motivo":"..."}`. A resposta contém os dados do curso e seu novo status.
 
-Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `PENDENTE` são lidos como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`; `ARCHIVED` como `RASCUNHO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
+Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `ARCHIVED` são lidos como `RASCUNHO`; `PENDENTE` como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
 
 `GET /cursos/{id}` mantém os detalhes publicados visíveis para usuários autenticados. Para cursos ainda não publicados, somente `ADMIN` ou o `PROFESSOR` identificado como autor pode consultar detalhes.
 

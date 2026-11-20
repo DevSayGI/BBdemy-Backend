@@ -14,14 +14,14 @@ public class CursoRepository implements PanacheMongoRepository<Curso> {
     }
 
     public PanacheQuery<Curso> findPending() {
-        return find("status in ?1", List.of("EM_REVISAO", "PENDENTE", "DRAFT"));
+        return find("status in ?1", List.of("EM_REVISAO", "PENDENTE"));
     }
 
     public PanacheQuery<Curso> findByStatus(StatusCurso status) {
         return switch (status.canonico()) {
             case PUBLICADO -> find("status in ?1", List.of("PUBLICADO", "APROVADO", "PUBLISHED"));
-            case EM_REVISAO -> find("status in ?1", List.of("EM_REVISAO", "PENDENTE", "DRAFT"));
-            case RASCUNHO -> find("status in ?1", List.of("RASCUNHO", "ARCHIVED"));
+            case EM_REVISAO -> find("status in ?1", List.of("EM_REVISAO", "PENDENTE"));
+            case RASCUNHO -> find("status in ?1", List.of("RASCUNHO", "DRAFT", "ARCHIVED"));
             case REJEITADO -> find("status", "REJEITADO");
             default -> find("status", status.canonico().name());
         };

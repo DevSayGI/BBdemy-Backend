@@ -430,8 +430,9 @@ class CuradoriaResourceTest {
                 .get("/admin/cursos?status=EM_REVISAO")
         .then()
                 .statusCode(200)
-                .body("id", hasItem(legadoDraft.id.toString()))
+                .body("id", hasItem(cursoPendente.id.toString()))
                 .body("id", hasItem(legadoPending.id.toString()))
+                .body("id", not(hasItem(legadoDraft.id.toString())))
                 .body("id", not(hasItem(legadoPublished.id.toString())))
                 .body("id", not(hasItem(legadoApproved.id.toString())));
 
