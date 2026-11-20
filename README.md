@@ -134,7 +134,7 @@ https://nodejs.org/docs/latest/api/
 
 ## Fórum do curso (BE-10A)
 
-O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. O backend não cria inscrições: o fluxo de matrícula deve persistir esse documento.
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).
 
 - `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
 - `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
@@ -170,5 +170,31 @@ A fila de curadoria usa `GET /admin/cursos?status=EM_REVISAO` (somente `ADMIN`) 
 Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `PENDENTE` são lidos como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`; `ARCHIVED` como `RASCUNHO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
 
 `GET /cursos/{id}` mantém os detalhes publicados visíveis para usuários autenticados. Para cursos ainda não publicados, somente `ADMIN` ou o `PROFESSOR` identificado como autor pode consultar detalhes.
+
+## Inscrição e acesso aos conteúdos (BE-11)
+
+As rotas seguem o contrato que o front já usa (`src/app/features/aprendizado/LEIAME.md` no repositório do front). Ambas exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
+
+- `POST /cursos/{courseId}/inscricoes` inscreve o usuário autenticado num curso publicado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito, porque a sala de aula do front chama de novo quando o curso ainda não vem com `iniciado: true`. Curso inexistente ou não publicado retorna `404`.
+- `GET /cursos/{courseId}` (detalhes do curso) traz, para o usuário autenticado:
+  - `iniciado`: `true` se ele já se inscreveu no curso;
+  - `materiais`: `[{ id, nome, tipo, url, aulaId }]`, os materiais cadastrados no curso.
+
+O `url` dos materiais só é preenchido para quem pode acessar os conteúdos (a mesma regra do fórum); para os demais vem `null`, e a página de detalhes mostra só o nome do material.
+
+| Quem | Recebe o link dos materiais |
+|---|---|
+| `ADMIN` | sempre |
+| `PROFESSOR` autor do curso | sempre |
+| Demais usuários | só depois de se inscrever |
+
+Exemplo de `materiais` em `GET /cursos/{courseId}`:
+
+```json
+"iniciado": true,
+"materiais": [
+  { "id": "m1", "nome": "Apostila", "tipo": "PDF", "url": "https://.../apostila.pdf", "aulaId": "665f..." }
+]
+```
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.

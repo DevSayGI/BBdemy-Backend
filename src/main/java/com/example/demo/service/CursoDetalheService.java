@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.CursoDetalheResponse;
 import com.example.demo.model.Curso;
+import com.example.demo.model.MaterialCurso;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
@@ -21,6 +22,9 @@ public class CursoDetalheService {
 
     @Inject
     CursoRepository cursoRepository;
+
+    @Inject
+    AcessoCursoService acessoCursoService;
 
     public CursoDetalheResponse buscar(String id, SecurityIdentity identity) {
         if (id == null || !ObjectId.isValid(id)) {
@@ -88,6 +92,12 @@ public class CursoDetalheService {
                     Comparator.nullsFirst(Comparator.naturalOrder())));
         }
 
+        // BE-11: "iniciado" diz se o usuário já se inscreveu; o link dos materiais
+        // só vai para quem pode acessar os conteúdos (inscrito, professor autor ou admin).
+        Usuario usuario = acessoCursoService.usuarioAtual();
+        boolean iniciado = acessoCursoService.estaInscrito(usuario, curso);
+        boolean podeAcessar = acessoCursoService.podeAcessarConteudo(usuario, curso);
+
         return new CursoDetalheResponse(
                 curso.id.toString(),
                 curso.titulo,
@@ -98,14 +108,36 @@ public class CursoDetalheService {
                 curso.autorId,
                 autor == null ? null : autor.nome(),
                 autor,
-                curso.materiais == null ? List.of() : curso.materiais,
-                false,
+                materiais(curso, podeAcessar),
+                iniciado,
                 aulas.size(),
                 totalConteudos,
                 duracaoTotal,
                 aulas,
                 incluirEnviadoEm ? curso.enviadoEm : null,
                 historico);
+    }
+
+    // Quem ainda não tem acesso vê o nome e o tipo dos materiais, mas não o link.
+    private List<MaterialCurso> materiais(Curso curso, boolean comUrl) {
+        if (curso.materiais == null) {
+            return List.of();
+        }
+        if (comUrl) {
+            return curso.materiais;
+        }
+        return curso.materiais.stream()
+                .filter(Objects::nonNull)
+                .map(material -> {
+                    MaterialCurso semLink = new MaterialCurso();
+                    semLink.id = material.id;
+                    semLink.nome = material.nome;
+                    semLink.tipo = material.tipo;
+                    semLink.url = null;
+                    semLink.aulaId = material.aulaId;
+                    return semLink;
+                })
+                .toList();
     }
 
     private boolean podeVerNaoPublicado(Curso curso, SecurityIdentity identity) {

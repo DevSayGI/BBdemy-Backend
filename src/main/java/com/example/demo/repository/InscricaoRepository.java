@@ -11,6 +11,10 @@ public class InscricaoRepository implements PanacheMongoRepository<Inscricao> {
         return count("usuarioId = ?1 and cursoId = ?2", usuarioId, cursoId) > 0;
     }
 
+    public Inscricao buscar(String usuarioId, String cursoId) {
+        return find("usuarioId = ?1 and cursoId = ?2", usuarioId, cursoId).firstResult();
+    }
+
     public long contarPorCurso(String cursoId) {
         return count("cursoId", cursoId);
     }

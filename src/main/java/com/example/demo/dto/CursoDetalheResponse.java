@@ -8,8 +8,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-// Dados da página de detalhes do curso (BE-6), no formato que o FE-7 consome.
-// Expõe só o link do vídeo de cada aula; urlMaterial e embedding dos conteúdos ficam de fora.
+// Dados da página de detalhes do curso (BE-6) e da sala de aula (BE-11), no formato que o front consome.
+// Cada aula expõe o link do vídeo; o embedding dos conteúdos nunca é exposto.
+// "iniciado" e o link dos materiais dependem do usuário autenticado (BE-11).
 public record CursoDetalheResponse(
         String id,
         String titulo,
@@ -45,19 +46,26 @@ public record CursoDetalheResponse(
             int duracaoSegundos,
             List<ConteudoItem> conteudos) {
 
-        public static AulaItem from(Aula aula) {
-            List<Conteudo> ordenados = aula.conteudos == null
+        static List<Conteudo> ordenar(Aula aula) {
+            return aula.conteudos == null
                     ? List.of()
                     : aula.conteudos.stream()
                             .filter(Objects::nonNull)
                             .sorted(Comparator.comparingInt(c -> c.ordem))
                             .toList();
+        }
 
-            // O vídeo pode não ser o primeiro conteúdo da aula.
-            Conteudo video = ordenados.stream()
+        // O vídeo pode não ser o primeiro conteúdo da aula.
+        static Conteudo videoPrincipal(List<Conteudo> ordenados) {
+            return ordenados.stream()
                     .filter(c -> c.tipo == Conteudo.Tipo.VIDEO)
                     .findFirst()
                     .orElse(null);
+        }
+
+        public static AulaItem from(Aula aula) {
+            List<Conteudo> ordenados = ordenar(aula);
+            Conteudo video = videoPrincipal(ordenados);
             int duracaoSegundos = ordenados.stream().mapToInt(c -> c.duracaoSegundos).sum();
             String tipo = aula.tipo != null
                     ? aula.tipo
