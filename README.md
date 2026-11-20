@@ -132,28 +132,140 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
-## Inclusão de aulas e materiais
+## Recomendação de cursos com IA (BE-15)
 
-As aulas e seus conteúdos são subdocumentos do curso no MongoDB. Crie uma aula com `POST /api/v1/courses/{courseId}/aulas`; o corpo deve incluir ao menos um conteúdo do tipo `VIDEO`.
+`GET /alunos/me/recomendacoes` (rota do front) devolve até `limite` cursos (padrão 5, máximo 20) no formato `[{ id, titulo, categoria, motivo, origem }]`.
+
+**Modelo de IA:** `all-MiniLM-L6-v2`, pelo LangChain4j (`langchain4j-embeddings-all-minilm-l6-v2-q`). Ele roda dentro do próprio backend: é gratuito, não precisa de chave de API nem de internet, e é carregado no primeiro uso. O serviço `ai/EmbeddingService` é a peça compartilhada da IA e deve ser reaproveitado pela identificação de cursos semelhantes (BE-18).
+
+Como a recomendação é feita:
+
+1. Os cursos em que o usuário se inscreveu viram um vetor (média dos embeddings de título, categoria, descrição e aulas).
+2. Cada curso candidato é comparado com esse vetor (similaridade de cosseno), e os mais parecidos vêm primeiro.
+3. No máximo 3 cursos da mesma categoria, quando há opções de outras categorias (diversidade, seção 2.4.1).
+4. Cada item traz um `motivo` (explicabilidade, seção 2.4.4), por exemplo "Porque você está aprendendo sobre Programação.".
+
+Regras: só cursos `PUBLICADO`; nunca cursos em que o usuário já está inscrito (inclui os concluídos) nem os que ele criou.
+
+**Fallback** (`ai/RecomendacaoFallbackService`, seções 2.4.3 e 2.4.5): sem histórico, com a IA desligada (`bbdemy.ia.habilitada=false`) ou se o modelo falhar, a rota continua respondendo com os cursos mais procurados e, no empate, os mais recentes. Nesse caso `origem` vem `FALLBACK`; com IA, `IA`. O BE-16 completa o fallback com a área e os interesses do funcionário.
+
+## Fórum do curso (BE-10A)
+
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).
+
+- `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
+- `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
+- `POST /cursos/{courseId}/forum/topicos/{topicId}/respostas` adiciona uma resposta e devolve a discussão atualizada.
+
+Exemplo de criação de discussão:
 
 ```json
 {
-  "titulo": "Introdução ao Spring",
-  "ordem": 1,
-  "conteudos": [
-    {
-      "titulo": "Visão geral",
-      "tipo": "VIDEO",
-      "ordem": 1,
-      "urlMaterial": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      "duracaoSegundos": 600,
-      "resumo": "Conceitos iniciais do curso",
-      "embedding": [0.12, 0.34]
-    }
-  ]
+  "titulo": "Dúvida sobre a aula",
+  "texto": "Como configurar o ambiente para acompanhar a aula?"
 }
 ```
 
-Adicione outros materiais em `POST /api/v1/courses/{courseId}/aulas/{aulaId}/contents`. A aula precisa continuar contendo pelo menos um conteúdo `VIDEO`; `embedding` é uma lista de números. Ambos os endpoints exigem perfil `PROFESSOR` ou `ADMIN`.
+Exemplo de resposta:
+
+```json
+{
+  "texto": "Consulte o material complementar da aula."
+}
+```
+
+As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `em`, `respostas`). As datas são persistidas como `criadoEm` e expostas como `em`; IDs de autores são derivados da identidade autenticada, nunca do corpo enviado pelo cliente.
+
+## Cursos, painel do instrutor e curadoria (BE-10)
+
+As rotas retornam arrays JSON, não objetos paginados. No catálogo, `GET /cursos` lista somente cursos `PUBLICADO`; os parâmetros opcionais `page` e `size` continuam disponíveis para paginação. A resposta contém `id`, `titulo`, `descricao`, `aulas`, `categoria`, `avaliacaoMedia` e `status`.
+
+O painel do professor usa `GET /instrutores/me/cursos`, restrito a `PROFESSOR` ou `ADMIN`. O backend identifica o usuário pelo principal do JWT e retorna apenas cursos cujo `autorId` corresponde ao usuário autenticado, com `id`, `titulo`, `status`, `alunosInscritos` e `avaliacaoMedia`.
+
+A fila de curadoria usa `GET /admin/cursos?status=EM_REVISAO` (somente `ADMIN`) e retorna `id`, `titulo`, `instrutor`, `matriculaInstrutor`, `unidade` e `dataSubmissao`. A aprovação e rejeição são `POST /cursos/{courseId}/aprovar` e `POST /cursos/{courseId}/rejeitar`; a rejeição recebe `{"motivo":"..."}`. A resposta contém os dados do curso e seu novo status.
+
+Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `ARCHIVED` são lidos como `RASCUNHO`; `PENDENTE` como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
+
+`GET /cursos/{id}` mantém os detalhes publicados visíveis para usuários autenticados. Para cursos ainda não publicados, somente `ADMIN` ou o `PROFESSOR` identificado como autor pode consultar detalhes.
+
+## Inscrição e acesso aos conteúdos (BE-11)
+
+As rotas seguem o contrato que o front já usa (`src/app/features/aprendizado/LEIAME.md` no repositório do front). Ambas exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
+
+- `POST /cursos/{courseId}/inscricoes` inscreve o usuário autenticado num curso publicado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito, porque a sala de aula do front chama de novo quando o curso ainda não vem com `iniciado: true`. Curso inexistente ou não publicado retorna `404`.
+- `GET /cursos/{courseId}` (detalhes do curso) traz, para o usuário autenticado:
+  - `iniciado`: `true` se ele já se inscreveu no curso;
+  - `materiais`: `[{ id, nome, tipo, url, aulaId }]`, os materiais cadastrados no curso.
+
+O `url` dos materiais só é preenchido para quem pode acessar os conteúdos (a mesma regra do fórum); para os demais vem `null`, e a página de detalhes mostra só o nome do material.
+
+| Quem | Recebe o link dos materiais |
+|---|---|
+| `ADMIN` | sempre |
+| `PROFESSOR` autor do curso | sempre |
+| Demais usuários | só depois de se inscrever |
+
+Exemplo de `materiais` em `GET /cursos/{courseId}`:
+
+```json
+"iniciado": true,
+"materiais": [
+  { "id": "m1", "nome": "Apostila", "tipo": "PDF", "url": "https://.../apostila.pdf", "aulaId": "665f..." }
+]
+```
+
+## Controle de progresso (BE-12)
+
+Rotas do contrato do front (`aprendizado.service.ts`). O usuário vem do token; só quem está inscrito no curso tem progresso (sem inscrição → `403`).
+
+- `GET /alunos/me/cursos/{courseId}/progresso` devolve o progresso do usuário no curso.
+- `PUT /alunos/me/cursos/{courseId}/progresso` com `{ "aulaId": "...", "concluida": true }` registra a aula e devolve o progresso atualizado.
+  - `concluida: false` só registra que o aluno abriu a aula (atualiza `ultimaAulaId`); não desfaz uma conclusão.
+  - Concluir a mesma aula de novo não duplica.
+  - Aula que não é do curso ou sem `aulaId` → `400`. Curso que não está publicado → `404` (o progresso já feito continua consultável pelo `GET`).
+
+O progresso é contado por aula: `percentual` = aulas concluídas ÷ total de aulas do curso, arredondado. Ele é recalculado com as aulas atuais do curso, então aulas removidas deixam de contar. A inscrição (`POST /cursos/{id}/inscricoes`) já cria o progresso em 0%.
+
+Estados (`status`), conforme a história 2.2.5: `NAO_INICIADO` (nenhuma aula aberta), `EM_ANDAMENTO` e `CONCLUIDO` (todas as aulas concluídas; registra `concluidoEm`).
+
+Exemplo de resposta:
+
+```json
+{
+  "cursoId": "665f...",
+  "percentual": 33,
+  "aulasConcluidas": ["665f...a1"],
+  "totalAulas": 3,
+  "aulasRestantes": 2,
+  "moduloAtual": null,
+  "proximaAulaId": "665f...a2",
+  "proximaAulaTitulo": "Aula 2",
+  "ultimaAulaId": "665f...a1",
+  "atualizadoEm": "2026-11-20T18:00:00Z",
+  "status": "EM_ANDAMENTO",
+  "concluidoEm": null
+}
+```
+
+As aulas ainda não têm módulo, então `moduloAtual` vem `null` e o front mostra "Conteúdo do curso".
+
+## Histórico de cursos (BE-13)
+
+`GET /alunos/me/cursos` (rota do front) lista os cursos em que o usuário autenticado se inscreveu, com o progresso de cada um, do último acesso para o mais antigo. Inclui cursos não iniciados, em andamento e concluídos (caso de teste CT10).
+
+- Cada item tem `{ id, titulo, categoria, progresso }`, onde `progresso` é o mesmo objeto do `GET /alunos/me/cursos/{id}/progresso` (BE-12).
+- Um curso que saiu de publicado continua no histórico; um curso apagado sai.
+- Sem inscrições, a resposta é `[]`.
+
+```json
+[
+  {
+    "id": "665f...",
+    "titulo": "Introdução a Java",
+    "categoria": "Tecnologia",
+    "progresso": { "cursoId": "665f...", "percentual": 50, "status": "EM_ANDAMENTO", "...": "..." }
+  }
+]
+```
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
