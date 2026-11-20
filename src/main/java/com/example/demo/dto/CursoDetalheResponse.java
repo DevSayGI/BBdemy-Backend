@@ -2,16 +2,15 @@ package com.example.demo.dto;
 
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
-import com.example.demo.model.StatusCurso;
-import java.util.ArrayList;
+import com.example.demo.model.MaterialCurso;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 // Dados da página de detalhes do curso (BE-6) e da sala de aula (BE-11), no formato que o front consome.
-// Cada aula expõe o link do vídeo; os demais conteúdos com link viram "materiais".
-// O embedding dos conteúdos nunca é exposto.
+// Cada aula expõe o link do vídeo; o embedding dos conteúdos nunca é exposto.
+// "iniciado" e o link dos materiais dependem do usuário autenticado (BE-11).
 public record CursoDetalheResponse(
         String id,
         String titulo,
@@ -22,80 +21,26 @@ public record CursoDetalheResponse(
         String autorId,
         String instrutor,
         Autor autor,
+        List<MaterialCurso> materiais,
+        boolean iniciado,
         int totalAulas,
         int totalConteudos,
         int duracaoTotalSegundos,
         List<AulaItem> aulas,
-        List<MaterialItem> materiais,
-        boolean iniciado) {
+        Instant enviadoEm,
+        List<HistoricoItem> historico) {
 
     public record Autor(String id, String nome) {
     }
 
-    // O front só abre a página do curso e a sala de aula quando status = "PUBLICADO",
-    // então o detalhe usa os mesmos nomes que a curadoria já devolve (CursoResponse).
-    public static String statusParaFront(StatusCurso status) {
-        if (status == null) {
-            return null;
-        }
-        return switch (status) {
-            case PENDENTE -> "EM_REVISAO";
-            case APROVADO -> "PUBLICADO";
-            case REJEITADO -> "REJEITADO";
-        };
-    }
-
-    // Material de apoio no formato do front: { id, nome, tipo, url, aulaId }.
-    // A url só é preenchida para quem tem acesso aos conteúdos do curso (BE-11).
-    public record MaterialItem(String id, String nome, String tipo, String url, String aulaId) {
-
-        // Todo conteúdo com link que não é o vídeo principal da aula vira material.
-        public static List<MaterialItem> listar(List<Aula> aulas, boolean comUrl) {
-            List<MaterialItem> materiais = new ArrayList<>();
-            if (aulas == null) {
-                return materiais;
-            }
-            aulas.stream()
-                    .filter(Objects::nonNull)
-                    .sorted(Comparator.comparingInt(a -> a.ordem))
-                    .forEach(aula -> {
-                        List<Conteudo> ordenados = AulaItem.ordenar(aula);
-                        Conteudo video = AulaItem.videoPrincipal(ordenados);
-                        ordenados.stream()
-                                .filter(c -> c != video)
-                                .filter(c -> c.urlMaterial != null && !c.urlMaterial.isBlank())
-                                .map(c -> new MaterialItem(
-                                        c.id == null ? null : c.id.toString(),
-                                        c.titulo,
-                                        tipoPelaUrl(c.urlMaterial),
-                                        comUrl ? c.urlMaterial : null,
-                                        aula.id == null ? null : aula.id.toString()))
-                                .forEach(materiais::add);
-                    });
-            return materiais;
-        }
-
-        // O front aceita PDF, PLANILHA, APRESENTACAO e LINK; o tipo sai da extensão do arquivo.
-        static String tipoPelaUrl(String url) {
-            String caminho = url.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
-            if (caminho.endsWith(".pdf")) {
-                return "PDF";
-            }
-            if (caminho.endsWith(".xls") || caminho.endsWith(".xlsx") || caminho.endsWith(".csv")) {
-                return "PLANILHA";
-            }
-            if (caminho.endsWith(".ppt") || caminho.endsWith(".pptx")) {
-                return "APRESENTACAO";
-            }
-            return "LINK";
-        }
+    public record HistoricoItem(String tipo, Instant em, String por, String motivo) {
     }
 
     public record AulaItem(
             String id,
             String titulo,
             int ordem,
-            Conteudo.Tipo tipo,
+            String tipo,
             String videoUrl,
             Integer duracaoMin,
             int duracaoSegundos,
@@ -122,14 +67,21 @@ public record CursoDetalheResponse(
             List<Conteudo> ordenados = ordenar(aula);
             Conteudo video = videoPrincipal(ordenados);
             int duracaoSegundos = ordenados.stream().mapToInt(c -> c.duracaoSegundos).sum();
+            String tipo = aula.tipo != null
+                    ? aula.tipo
+                    : video == null ? Conteudo.Tipo.TEXTO.name() : Conteudo.Tipo.VIDEO.name();
+            String videoUrl = aula.videoUrl != null ? aula.videoUrl : video == null ? null : video.urlMaterial;
+            Integer duracaoMin = aula.duracaoMin != null
+                    ? aula.duracaoMin
+                    : duracaoSegundos == 0 ? null : (duracaoSegundos + 59) / 60;
 
             return new AulaItem(
                     aula.id == null ? null : aula.id.toString(),
                     aula.titulo,
                     aula.ordem,
-                    video == null ? Conteudo.Tipo.TEXTO : Conteudo.Tipo.VIDEO,
-                    video == null ? null : video.urlMaterial,
-                    duracaoSegundos == 0 ? null : (duracaoSegundos + 59) / 60,
+                    tipo,
+                    videoUrl,
+                    duracaoMin,
                     duracaoSegundos,
                     ordenados.stream().map(ConteudoItem::from).toList());
         }

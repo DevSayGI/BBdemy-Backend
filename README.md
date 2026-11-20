@@ -159,14 +159,26 @@ Exemplo de resposta:
 
 As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `em`, `respostas`). As datas são persistidas como `criadoEm` e expostas como `em`; IDs de autores são derivados da identidade autenticada, nunca do corpo enviado pelo cliente.
 
+## Cursos, painel do instrutor e curadoria (BE-10)
+
+As rotas retornam arrays JSON, não objetos paginados. No catálogo, `GET /cursos` lista somente cursos `PUBLICADO`; os parâmetros opcionais `page` e `size` continuam disponíveis para paginação. A resposta contém `id`, `titulo`, `descricao`, `aulas`, `categoria`, `avaliacaoMedia` e `status`.
+
+O painel do professor usa `GET /instrutores/me/cursos`, restrito a `PROFESSOR` ou `ADMIN`. O backend identifica o usuário pelo principal do JWT e retorna apenas cursos cujo `autorId` corresponde ao usuário autenticado, com `id`, `titulo`, `status`, `alunosInscritos` e `avaliacaoMedia`.
+
+A fila de curadoria usa `GET /admin/cursos?status=EM_REVISAO` (somente `ADMIN`) e retorna `id`, `titulo`, `instrutor`, `matriculaInstrutor`, `unidade` e `dataSubmissao`. A aprovação e rejeição são `POST /cursos/{courseId}/aprovar` e `POST /cursos/{courseId}/rejeitar`; a rejeição recebe `{"motivo":"..."}`. A resposta contém os dados do curso e seu novo status.
+
+Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `PENDENTE` são lidos como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`; `ARCHIVED` como `RASCUNHO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
+
+`GET /cursos/{id}` mantém os detalhes publicados visíveis para usuários autenticados. Para cursos ainda não publicados, somente `ADMIN` ou o `PROFESSOR` identificado como autor pode consultar detalhes.
+
 ## Inscrição e acesso aos conteúdos (BE-11)
 
 As rotas seguem o contrato que o front já usa (`src/app/features/aprendizado/LEIAME.md` no repositório do front). Ambas exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
 
-- `POST /cursos/{courseId}/inscricoes` inscreve o usuário autenticado num curso aprovado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito, porque a sala de aula do front chama de novo quando o curso ainda não vem com `iniciado: true`. Curso inexistente ou não aprovado retorna `404`.
-- `GET /cursos/{courseId}` (detalhes do curso, BE-6) passa a trazer:
-  - `iniciado`: `true` se o usuário autenticado já se inscreveu no curso;
-  - `materiais`: `[{ id, nome, tipo, url, aulaId }]`. Todo conteúdo com link que não é o vídeo principal da aula vira material. O `tipo` sai da extensão do link (`PDF`, `PLANILHA`, `APRESENTACAO` ou `LINK`).
+- `POST /cursos/{courseId}/inscricoes` inscreve o usuário autenticado num curso publicado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito, porque a sala de aula do front chama de novo quando o curso ainda não vem com `iniciado: true`. Curso inexistente ou não publicado retorna `404`.
+- `GET /cursos/{courseId}` (detalhes do curso) traz, para o usuário autenticado:
+  - `iniciado`: `true` se ele já se inscreveu no curso;
+  - `materiais`: `[{ id, nome, tipo, url, aulaId }]`, os materiais cadastrados no curso.
 
 O `url` dos materiais só é preenchido para quem pode acessar os conteúdos (a mesma regra do fórum); para os demais vem `null`, e a página de detalhes mostra só o nome do material.
 
@@ -181,7 +193,7 @@ Exemplo de `materiais` em `GET /cursos/{courseId}`:
 ```json
 "iniciado": true,
 "materiais": [
-  { "id": "665f...", "nome": "Apostila", "tipo": "PDF", "url": "https://.../apostila.pdf", "aulaId": "665f..." }
+  { "id": "m1", "nome": "Apostila", "tipo": "PDF", "url": "https://.../apostila.pdf", "aulaId": "665f..." }
 ]
 ```
 

@@ -5,10 +5,13 @@ import com.example.demo.dto.ConteudoRequest;
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
+import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -23,9 +26,13 @@ public class ConteudoService {
     @Inject
     CursoRepository cursoRepository;
 
+    @Inject
+    SecurityIdentity identity;
+
     public Aula criarAula(String courseId, AulaRequest request) {
         ObjectId cursoObjectId = converterId(courseId, "courseId");
         Curso curso = buscarCurso(cursoObjectId);
+        validarAcessoAoCurso(curso);
         validarAulaRequest(request);
 
         List<Aula> aulas = curso.aulas == null
@@ -59,6 +66,7 @@ public class ConteudoService {
         ObjectId cursoObjectId = converterId(courseId, "courseId");
         ObjectId aulaObjectId = converterId(aulaId, "aulaId");
         Curso curso = buscarCurso(cursoObjectId);
+        validarAcessoAoCurso(curso);
         Aula aula = curso.aulas == null
                 ? null
                 : curso.aulas.stream()
@@ -102,6 +110,23 @@ public class ConteudoService {
             throw new NotFoundException("Curso não encontrado.");
         }
         return curso;
+    }
+
+    private void validarAcessoAoCurso(Curso curso) {
+        if (identity.hasRole("ADMIN")) {
+            return;
+        }
+
+        String email = identity.getPrincipal().getName();
+        Usuario usuario = email == null
+                ? null
+                : Usuario.find("email", email.trim().toLowerCase()).firstResult();
+        if (!identity.hasRole("PROFESSOR")
+                || usuario == null
+                || curso.autorId == null
+                || !usuario.id.toString().equals(curso.autorId)) {
+            throw new ForbiddenException("Você não pode alterar aulas ou conteúdos deste curso.");
+        }
     }
 
     private ObjectId converterId(String id, String campo) {

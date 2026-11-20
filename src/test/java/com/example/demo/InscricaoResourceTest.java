@@ -10,6 +10,7 @@ import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
 import com.example.demo.model.Inscricao;
+import com.example.demo.model.MaterialCurso;
 import com.example.demo.model.Perfil;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
@@ -36,6 +37,7 @@ class InscricaoResourceTest {
     private static final String PROFESSOR_EMAIL = "professor.be11@teste.com";
     private static final String OUTRO_PROFESSOR_EMAIL = "outro.professor.be11@teste.com";
     private static final String ADMIN_EMAIL = "admin.be11@teste.com";
+    private static final String URL_APOSTILA = "https://cdn.example.com/apostila.pdf";
 
     @Inject
     CursoRepository cursoRepository;
@@ -45,6 +47,7 @@ class InscricaoResourceTest {
 
     private Curso curso;
     private Usuario aluno;
+    private Aula aula1;
 
     @BeforeEach
     void setUp() {
@@ -57,17 +60,14 @@ class InscricaoResourceTest {
         curso = new Curso();
         curso.titulo = "Curso BE-11 " + new ObjectId();
         curso.autorId = professor.id.toString();
-        curso.status = StatusCurso.APROVADO;
+        curso.status = StatusCurso.PUBLICADO;
 
-        // Aula 1: vídeo + apostila PDF + planilha. Aula 2: vídeo + leitura sem link.
-        Aula aula1 = criarAula("Aula 1", 1);
-        aula1.conteudos.add(criarConteudo("Apostila", Conteudo.Tipo.TEXTO, 2, "https://cdn.example.com/apostila.pdf"));
+        aula1 = criarAula("Aula 1", 1);
         aula1.conteudos.add(criarConteudo("Vídeo da aula 1", Conteudo.Tipo.VIDEO, 1, "https://cdn.example.com/aula1.mp4"));
-        aula1.conteudos.add(criarConteudo("Planilha", Conteudo.Tipo.EXERCICIO, 3, "https://cdn.example.com/dados.xlsx?v=2"));
-        Aula aula2 = criarAula("Aula 2", 2);
-        aula2.conteudos.add(criarConteudo("Vídeo da aula 2", Conteudo.Tipo.VIDEO, 1, "https://cdn.example.com/aula2.mp4"));
-        aula2.conteudos.add(criarConteudo("Leitura", Conteudo.Tipo.TEXTO, 2, null));
-        curso.aulas = new ArrayList<>(List.of(aula2, aula1));
+        curso.aulas = new ArrayList<>(List.of(aula1));
+        curso.materiais = new ArrayList<>(List.of(
+                criarMaterial("m1", "Apostila", "PDF", URL_APOSTILA, aula1.id.toString()),
+                criarMaterial("m2", "Guia do curso", "LINK", "https://cdn.example.com/guia", null)));
         cursoRepository.persist(curso);
     }
 
@@ -84,7 +84,7 @@ class InscricaoResourceTest {
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void deveInscreverAlunoEmCursoAprovado() {
+    void deveInscreverAlunoEmCursoPublicado() {
         given()
         .when()
                 .post("/cursos/{id}/inscricoes", curso.id.toString())
@@ -120,11 +120,21 @@ class InscricaoResourceTest {
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void naoDeveInscreverEmCursoNaoAprovado() {
-        curso.status = StatusCurso.PENDENTE;
+    void naoDeveInscreverEmCursoNaoPublicado() {
+        curso.status = StatusCurso.EM_REVISAO;
         cursoRepository.update(curso);
 
         given().post("/cursos/{id}/inscricoes", curso.id.toString()).then().statusCode(404);
+    }
+
+    @Test
+    @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
+    void aceitaCursoComStatusAntigoAprovado() {
+        // Documentos antigos ainda têm "APROVADO", que equivale a PUBLICADO.
+        curso.status = StatusCurso.APROVADO;
+        cursoRepository.update(curso);
+
+        given().post("/cursos/{id}/inscricoes", curso.id.toString()).then().statusCode(201);
     }
 
     @Test
@@ -161,14 +171,16 @@ class InscricaoResourceTest {
                 .body("iniciado", equalTo(false))
                 .body("materiais", hasSize(2))
                 .body("materiais[0].nome", equalTo("Apostila"))
-                .body("materiais[0].url", nullValue());
+                .body("materiais[0].tipo", equalTo("PDF"))
+                .body("materiais[0].aulaId", equalTo(aula1.id.toString()))
+                .body("materiais[0].url", nullValue())
+                .body("materiais[1].url", nullValue());
     }
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
     void alunoInscritoRecebeIniciadoEMateriaisComLink() {
         criarInscricaoDoAluno();
-        String aula1Id = curso.aulas.get(1).id.toString();
 
         given()
         .when()
@@ -176,15 +188,14 @@ class InscricaoResourceTest {
         .then()
                 .statusCode(200)
                 .body("iniciado", equalTo(true))
-                // O vídeo principal fica em aulas[].videoUrl; a leitura sem link não vira material.
                 .body("materiais", hasSize(2))
-                .body("materiais[0].nome", equalTo("Apostila"))
-                .body("materiais[0].tipo", equalTo("PDF"))
-                .body("materiais[0].url", equalTo("https://cdn.example.com/apostila.pdf"))
-                .body("materiais[0].aulaId", equalTo(aula1Id))
-                .body("materiais[1].nome", equalTo("Planilha"))
-                .body("materiais[1].tipo", equalTo("PLANILHA"))
+                .body("materiais[0].url", equalTo(URL_APOSTILA))
+                .body("materiais[1].aulaId", nullValue())
                 .body("aulas[0].videoUrl", equalTo("https://cdn.example.com/aula1.mp4"));
+
+        // O link escondido na resposta continua salvo no banco.
+        Curso salvo = cursoRepository.findById(curso.id);
+        Assertions.assertEquals(URL_APOSTILA, salvo.materiais.get(0).url);
     }
 
     @Test
@@ -237,9 +248,9 @@ class InscricaoResourceTest {
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
-    void cursoSemAulasRetornaMateriaisVazio() {
+    void cursoSemMateriaisRetornaListaVazia() {
         criarInscricaoDoAluno();
-        curso.aulas = new ArrayList<>();
+        curso.materiais = new ArrayList<>();
         cursoRepository.update(curso);
 
         given()
@@ -247,7 +258,6 @@ class InscricaoResourceTest {
                 .get("/cursos/{id}", curso.id.toString())
         .then()
                 .statusCode(200)
-                .body("aulas", hasSize(0))
                 .body("materiais", hasSize(0));
     }
 
@@ -289,6 +299,16 @@ class InscricaoResourceTest {
         conteudo.duracaoSegundos = 300;
         conteudo.dataCriacao = Instant.now();
         return conteudo;
+    }
+
+    private MaterialCurso criarMaterial(String id, String nome, String tipo, String url, String aulaId) {
+        MaterialCurso material = new MaterialCurso();
+        material.id = id;
+        material.nome = nome;
+        material.tipo = tipo;
+        material.url = url;
+        material.aulaId = aulaId;
+        return material;
     }
 
     private void removerUsuarios() {
