@@ -17,6 +17,9 @@ public class InscricaoService {
     @Inject
     InscricaoRepository inscricaoRepository;
 
+    @Inject
+    ProgressoService progressoService;
+
     // Resultado da inscrição: "nova" diz se o documento acabou de ser criado (201) ou já existia (200).
     public record Resultado(Inscricao inscricao, boolean nova) {
     }
@@ -39,6 +42,8 @@ public class InscricaoService {
         inscricao.cursoId = cursoId;
         inscricao.criadoEm = Instant.now();
         inscricaoRepository.persist(inscricao);
+        // Seção 3.7 do documento: a inscrição cria o progresso (BE-12), em 0% e "não iniciado".
+        progressoService.criarSeNaoExistir(usuarioId, cursoId);
         return new Resultado(inscricao, true);
     }
 }

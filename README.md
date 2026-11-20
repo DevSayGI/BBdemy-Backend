@@ -197,4 +197,39 @@ Exemplo de `materiais` em `GET /cursos/{courseId}`:
 ]
 ```
 
+## Controle de progresso (BE-12)
+
+Rotas do contrato do front (`aprendizado.service.ts`). O usuário vem do token; só quem está inscrito no curso tem progresso (sem inscrição → `403`).
+
+- `GET /alunos/me/cursos/{courseId}/progresso` devolve o progresso do usuário no curso.
+- `PUT /alunos/me/cursos/{courseId}/progresso` com `{ "aulaId": "...", "concluida": true }` registra a aula e devolve o progresso atualizado.
+  - `concluida: false` só registra que o aluno abriu a aula (atualiza `ultimaAulaId`); não desfaz uma conclusão.
+  - Concluir a mesma aula de novo não duplica.
+  - Aula que não é do curso ou sem `aulaId` → `400`. Curso que não está publicado → `404` (o progresso já feito continua consultável pelo `GET`).
+
+O progresso é contado por aula: `percentual` = aulas concluídas ÷ total de aulas do curso, arredondado. Ele é recalculado com as aulas atuais do curso, então aulas removidas deixam de contar. A inscrição (`POST /cursos/{id}/inscricoes`) já cria o progresso em 0%.
+
+Estados (`status`), conforme a história 2.2.5: `NAO_INICIADO` (nenhuma aula aberta), `EM_ANDAMENTO` e `CONCLUIDO` (todas as aulas concluídas; registra `concluidoEm`).
+
+Exemplo de resposta:
+
+```json
+{
+  "cursoId": "665f...",
+  "percentual": 33,
+  "aulasConcluidas": ["665f...a1"],
+  "totalAulas": 3,
+  "aulasRestantes": 2,
+  "moduloAtual": null,
+  "proximaAulaId": "665f...a2",
+  "proximaAulaTitulo": "Aula 2",
+  "ultimaAulaId": "665f...a1",
+  "atualizadoEm": "2026-11-20T18:00:00Z",
+  "status": "EM_ANDAMENTO",
+  "concluidoEm": null
+}
+```
+
+As aulas ainda não têm módulo, então `moduloAtual` vem `null` e o front mostra "Conteúdo do curso".
+
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
