@@ -27,16 +27,28 @@ public class AcessoCursoService {
     @Inject
     SecurityIdentity identity;
 
-    // Só cursos publicados pela curadoria ficam disponíveis para inscrição.
-    public Curso buscarCursoAprovado(String courseId) {
+    public Curso buscarCurso(String courseId) {
         if (courseId == null || !ObjectId.isValid(courseId)) {
             throw new BadRequestException("courseId deve ser um ObjectId válido.");
         }
         Curso curso = cursoRepository.findById(new ObjectId(courseId));
-        if (curso == null || curso.status == null || curso.status.canonico() != StatusCurso.PUBLICADO) {
+        if (curso == null) {
             throw new NotFoundException("Curso não encontrado.");
         }
         return curso;
+    }
+
+    // Só cursos publicados pela curadoria ficam disponíveis para inscrição.
+    public Curso buscarCursoAprovado(String courseId) {
+        Curso curso = buscarCurso(courseId);
+        if (!estaPublicado(curso)) {
+            throw new NotFoundException("Curso não encontrado.");
+        }
+        return curso;
+    }
+
+    public boolean estaPublicado(Curso curso) {
+        return curso.status != null && curso.status.canonico() == StatusCurso.PUBLICADO;
     }
 
     // Usuário do token; null se o token não corresponde a um usuário cadastrado.
