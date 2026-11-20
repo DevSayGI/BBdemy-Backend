@@ -132,28 +132,69 @@ https://angular.dev/
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
 
-## Inclusão de aulas e materiais
+## Fórum do curso (BE-10A)
 
-As aulas e seus conteúdos são subdocumentos do curso no MongoDB. Crie uma aula com `POST /api/v1/courses/{courseId}/aulas`; o corpo deve incluir ao menos um conteúdo do tipo `VIDEO`.
+O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).
+
+- `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
+- `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
+- `POST /cursos/{courseId}/forum/topicos/{topicId}/respostas` adiciona uma resposta e devolve a discussão atualizada.
+
+Exemplo de criação de discussão:
 
 ```json
 {
-  "titulo": "Introdução ao Spring",
-  "ordem": 1,
-  "conteudos": [
-    {
-      "titulo": "Visão geral",
-      "tipo": "VIDEO",
-      "ordem": 1,
-      "urlMaterial": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      "duracaoSegundos": 600,
-      "resumo": "Conceitos iniciais do curso",
-      "embedding": [0.12, 0.34]
-    }
-  ]
+  "titulo": "Dúvida sobre a aula",
+  "texto": "Como configurar o ambiente para acompanhar a aula?"
 }
 ```
 
-Adicione outros materiais em `POST /api/v1/courses/{courseId}/aulas/{aulaId}/contents`. A aula precisa continuar contendo pelo menos um conteúdo `VIDEO`; `embedding` é uma lista de números. Ambos os endpoints exigem perfil `PROFESSOR` ou `ADMIN`.
+Exemplo de resposta:
+
+```json
+{
+  "texto": "Consulte o material complementar da aula."
+}
+```
+
+As respostas seguem os nomes do contrato Angular (`autorNome`, `autorPerfil`, `em`, `respostas`). As datas são persistidas como `criadoEm` e expostas como `em`; IDs de autores são derivados da identidade autenticada, nunca do corpo enviado pelo cliente.
+
+## Cursos, painel do instrutor e curadoria (BE-10)
+
+As rotas retornam arrays JSON, não objetos paginados. No catálogo, `GET /cursos` lista somente cursos `PUBLICADO`; os parâmetros opcionais `page` e `size` continuam disponíveis para paginação. A resposta contém `id`, `titulo`, `descricao`, `aulas`, `categoria`, `avaliacaoMedia` e `status`.
+
+O painel do professor usa `GET /instrutores/me/cursos`, restrito a `PROFESSOR` ou `ADMIN`. O backend identifica o usuário pelo principal do JWT e retorna apenas cursos cujo `autorId` corresponde ao usuário autenticado, com `id`, `titulo`, `status`, `alunosInscritos` e `avaliacaoMedia`.
+
+A fila de curadoria usa `GET /admin/cursos?status=EM_REVISAO` (somente `ADMIN`) e retorna `id`, `titulo`, `instrutor`, `matriculaInstrutor`, `unidade` e `dataSubmissao`. A aprovação e rejeição são `POST /cursos/{courseId}/aprovar` e `POST /cursos/{courseId}/rejeitar`; a rejeição recebe `{"motivo":"..."}`. A resposta contém os dados do curso e seu novo status.
+
+Os status canônicos são `RASCUNHO`, `EM_REVISAO`, `PUBLICADO` e `REJEITADO`. Para documentos antigos, `DRAFT` e `PENDENTE` são lidos como `EM_REVISAO`; `PUBLISHED` e `APROVADO` como `PUBLICADO`; `ARCHIVED` como `RASCUNHO`. As respostas da API sempre serializam o status canônico. Cursos novos podem ser salvos pelo instrutor como `RASCUNHO` ou `EM_REVISAO`; a publicação e rejeição são feitas pela curadoria.
+
+`GET /cursos/{id}` mantém os detalhes publicados visíveis para usuários autenticados. Para cursos ainda não publicados, somente `ADMIN` ou o `PROFESSOR` identificado como autor pode consultar detalhes.
+
+## Inscrição e acesso aos conteúdos (BE-11)
+
+As rotas seguem o contrato que o front já usa (`src/app/features/aprendizado/LEIAME.md` no repositório do front). Ambas exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`).
+
+- `POST /cursos/{courseId}/inscricoes` inscreve o usuário autenticado num curso publicado. Retorna `201` na primeira vez e `200` (com a mesma inscrição) se o usuário já estava inscrito, porque a sala de aula do front chama de novo quando o curso ainda não vem com `iniciado: true`. Curso inexistente ou não publicado retorna `404`.
+- `GET /cursos/{courseId}` (detalhes do curso) traz, para o usuário autenticado:
+  - `iniciado`: `true` se ele já se inscreveu no curso;
+  - `materiais`: `[{ id, nome, tipo, url, aulaId }]`, os materiais cadastrados no curso.
+
+O `url` dos materiais só é preenchido para quem pode acessar os conteúdos (a mesma regra do fórum); para os demais vem `null`, e a página de detalhes mostra só o nome do material.
+
+| Quem | Recebe o link dos materiais |
+|---|---|
+| `ADMIN` | sempre |
+| `PROFESSOR` autor do curso | sempre |
+| Demais usuários | só depois de se inscrever |
+
+Exemplo de `materiais` em `GET /cursos/{courseId}`:
+
+```json
+"iniciado": true,
+"materiais": [
+  { "id": "m1", "nome": "Apostila", "tipo": "PDF", "url": "https://.../apostila.pdf", "aulaId": "665f..." }
+]
+```
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
