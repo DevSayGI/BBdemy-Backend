@@ -1,0 +1,37 @@
+package com.example.demo.resource;
+
+import com.example.demo.ai.RecomendacaoService;
+import com.example.demo.dto.RecomendacaoResponse;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import java.util.List;
+
+// BE-15: recomendações para o usuário autenticado (rota que o front chama em aprendizado.service.ts).
+@Path("/alunos/me/recomendacoes")
+@Produces(MediaType.APPLICATION_JSON)
+@ApplicationScoped
+public class RecomendacaoResource {
+
+    private static final int LIMITE_MAXIMO = 20;
+
+    @Inject
+    RecomendacaoService recomendacaoService;
+
+    // Padrão de 5 itens: a seção 2.4.1 avalia as cinco primeiras recomendações.
+    @GET
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public List<RecomendacaoResponse> listar(@QueryParam("limite") @DefaultValue("5") int limite) {
+        if (limite < 1 || limite > LIMITE_MAXIMO) {
+            throw new BadRequestException("limite deve estar entre 1 e " + LIMITE_MAXIMO + ".");
+        }
+        return recomendacaoService.recomendar(limite);
+    }
+}

@@ -55,6 +55,12 @@
       <artifactId>jbcrypt</artifactId>
       <version>0.4</version>
     </dependency>
+    <!-- IA: modelo de embeddings all-MiniLM-L6-v2 rodando dentro do backend (gratuito, sem chave de API) -->
+    <dependency>
+      <groupId>dev.langchain4j</groupId>
+      <artifactId>langchain4j-embeddings-all-minilm-l6-v2-q</artifactId>
+      <version>0.31.0</version>
+    </dependency>
     <!-- Testes -->
     <dependency>
       <groupId>io.quarkus</groupId>
