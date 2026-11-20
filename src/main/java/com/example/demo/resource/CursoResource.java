@@ -4,15 +4,26 @@ import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDetalheResponse;
 import com.example.demo.model.Curso;
+import com.example.demo.model.CursoStatus;
+import com.example.demo.model.Curso;
 import com.example.demo.repository.CursoRepository;
 import com.example.demo.service.CursoDetalheService;
 import com.example.demo.service.CursoService;
+
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
+
+import org.bson.types.ObjectId;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.core.Response;
+
 
 @Path("/cursos")
 @Produces(MediaType.APPLICATION_JSON)
@@ -61,10 +72,83 @@ public class CursoResource {
     // Só funcionários autenticados veem os detalhes (história 2.2.1).
     @GET
     @Path("/{id}")
-    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    @RolesAllowed({ "ALUNO", "PROFESSOR", "ADMIN" })
     public CursoDetalheResponse detalhar(@PathParam("id") String id) {
         return cursoDetalheService.buscarPublicado(id);
     }
 
+    @PUT
+    @Path("/{id}/submit-review")
+    @RolesAllowed({ "PROFESSOR", "ADMIN" })
+    public Response solicitarRevisao(
+            @PathParam("id") String id,
+            @Context SecurityIdentity identity) {
+        return Response.ok(cursoService.solicitarRevisao(id, identity)).build();
+    }
 
+    @PUT
+    @Path("/{id}/approve")
+    @RolesAllowed({ "ADMIN" })
+    public Response aprovarCurso(
+            @PathParam("id") String id) {
+
+        Curso curso = Curso.findById(new ObjectId(id));
+
+        if (curso == null) {
+            throw new NotFoundException("Curso não encontrado");
+        }
+
+       curso.status = CursoStatus.PUBLISHED;
+
+        curso.update();
+
+        return Response.ok(curso).build();
+    }
+
+    @PUT
+    @Path("/{id}/reject")
+    @RolesAllowed({ "ADMIN" })
+    public Response rejeitarCurso(
+            @PathParam("id") String id) {
+
+        Curso curso = Curso.findById(new ObjectId(id));
+
+        if (curso == null) {
+            throw new NotFoundException("Curso não encontrado");
+        }
+
+       curso.status = CursoStatus.REJECTED;
+
+        curso.update();
+
+        return Response.ok(curso).build();
+    }
+
+    @PUT
+    @Path("/{id}/archive")
+    @RolesAllowed({ "ADMIN" })
+    public Response arquivarCurso(
+            @PathParam("id") String id) {
+
+        Curso curso = Curso.findById(id);
+
+        if (curso == null) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .build();
+        }
+
+        curso.status = CursoStatus.ARCHIVED;
+
+        curso.update();
+
+        return Response.ok(curso).build();
+    }
+
+    @GET
+    @Path("/catalogo")
+    @PermitAll
+    public List<Curso> catalogo() {
+
+        return cursoRepository.listarCatalogo();
+    }
 }

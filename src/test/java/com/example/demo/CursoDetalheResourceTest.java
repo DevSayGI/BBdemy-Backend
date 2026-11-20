@@ -54,7 +54,7 @@ class CursoDetalheResourceTest {
         curso.categoria = "Tecnologia";
         curso.avaliacaoMedia = 4.5;
         curso.autorId = autor.id.toString();
-        curso.status = Curso.Status.PUBLISHED;
+        curso.status = Curso.Curso.PUBLISHED;
 
         // Aulas e conteúdos inseridos fora de ordem para conferir a ordenação.
         Aula aula2 = criarAula("Aula 2", 2);
@@ -186,7 +186,7 @@ class CursoDetalheResourceTest {
 
     @Test
     void deveRetornar404QuandoCursoNaoEstaPublicado() {
-        curso.status = Curso.Status.DRAFT;
+        curso.status = Curso.Curso.DRAFT;
         cursoRepository.update(curso);
 
         given()
