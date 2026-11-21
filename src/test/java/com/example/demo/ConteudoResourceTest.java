@@ -4,6 +4,8 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 
 import com.example.demo.model.Curso;
+import com.example.demo.model.Perfil;
+import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.jwt.build.Jwt;
@@ -24,22 +26,38 @@ class ConteudoResourceTest {
     CursoRepository cursoRepository;
 
     private Curso curso;
+    private Usuario professor;
+    private Usuario outroProfessor;
     private String token;
     private String tokenAluno;
+    private String tokenOutroProfessor;
+    private String tokenAdmin;
 
     @BeforeEach
     void setUp() {
+        professor = criarProfessor("professor");
+        outroProfessor = criarProfessor("outro-professor");
+
         curso = new Curso();
         curso.titulo = "Curso de teste BE-8";
+        curso.autorId = professor.id.toString();
         cursoRepository.persist(curso);
 
         token = Jwt.issuer("bbdemy-app")
-                .subject("professor-teste")
+                .upn(professor.email)
                 .groups(Set.of("PROFESSOR"))
                 .sign();
         tokenAluno = Jwt.issuer("bbdemy-app")
                 .subject("aluno-teste")
                 .groups(Set.of("ALUNO"))
+                .sign();
+        tokenOutroProfessor = Jwt.issuer("bbdemy-app")
+                .upn(outroProfessor.email)
+                .groups(Set.of("PROFESSOR"))
+                .sign();
+        tokenAdmin = Jwt.issuer("bbdemy-app")
+                .subject("admin-teste")
+                .groups(Set.of("ADMIN"))
                 .sign();
     }
 
@@ -47,6 +65,12 @@ class ConteudoResourceTest {
     void tearDown() {
         if (curso != null && curso.id != null) {
             cursoRepository.deleteById(curso.id);
+        }
+        if (professor != null && professor.id != null) {
+            professor.delete();
+        }
+        if (outroProfessor != null && outroProfessor.id != null) {
+            outroProfessor.delete();
         }
     }
 
@@ -87,6 +111,67 @@ class ConteudoResourceTest {
                 .post("/api/v1/courses/{courseId}/aulas", new ObjectId().toString())
         .then()
                 .statusCode(404);
+    }
+
+    @Test
+    void deveRetornar404AoAdicionarConteudoQuandoCursoNaoExiste() {
+        given()
+                .auth().oauth2(token)
+                .contentType("application/json")
+                .body(conteudo("VIDEO", 1, null))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        new ObjectId().toString(), new ObjectId().toString())
+        .then()
+                .statusCode(404);
+    }
+
+    @Test
+    void deveRetornar403QuandoOutroProfessorTentaCriarAulaOuConteudo() {
+        String aulaId = criarAulaComVideo();
+
+        given()
+                .auth().oauth2(tokenOutroProfessor)
+                .contentType("application/json")
+                .body(payloadAula(2, conteudo("VIDEO", 1, null)))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
+        .then()
+                .statusCode(403);
+
+        given()
+                .auth().oauth2(tokenOutroProfessor)
+                .contentType("application/json")
+                .body(conteudo("TEXTO", 2, null))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), aulaId)
+        .then()
+                .statusCode(403);
+    }
+
+    @Test
+    void administradorPodeCriarAulaEConteudoEmCursoDeOutroProfessor() {
+        String aulaId = given()
+                .auth().oauth2(tokenAdmin)
+                .contentType("application/json")
+                .body(payloadAula(1, conteudo("VIDEO", 1, null)))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas", curso.id.toString())
+        .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+
+        given()
+                .auth().oauth2(tokenAdmin)
+                .contentType("application/json")
+                .body(conteudo("TEXTO", 2, null))
+        .when()
+                .post("/api/v1/courses/{courseId}/aulas/{aulaId}/contents",
+                        curso.id.toString(), aulaId)
+        .then()
+                .statusCode(201);
     }
 
     @Test
@@ -217,7 +302,8 @@ class ConteudoResourceTest {
         .when()
                 .post("/cursos")
         .then()
-                .statusCode(204);
+                .statusCode(201)
+                .body("status", equalTo("PENDENTE"));
 
         Curso cursoCriado = cursoRepository.find("titulo", titulo).firstResult();
         org.junit.jupiter.api.Assertions.assertNotNull(cursoCriado);
@@ -237,6 +323,15 @@ class ConteudoResourceTest {
                 .statusCode(201)
                 .extract()
                 .path("id");
+    }
+
+    private Usuario criarProfessor(String prefixo) {
+        Usuario usuario = new Usuario();
+        usuario.nome = prefixo;
+        usuario.email = prefixo + "." + new ObjectId() + "@teste.com";
+        usuario.perfil = Perfil.PROFESSOR;
+        usuario.persist();
+        return usuario;
     }
 
     private Map<String, Object> payloadAula(int ordem, Map<String, Object> conteudo) {

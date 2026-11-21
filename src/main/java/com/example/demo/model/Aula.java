@@ -9,6 +9,9 @@ public class Aula {
 
     public ObjectId id;
     public String titulo;
+    public String tipo;
+    public String videoUrl;
+    public Integer duracaoMin;
     public int ordem;
     public Instant dataCriacao;
     public List<Conteudo> conteudos = new ArrayList<>();
