@@ -92,12 +92,17 @@ cd frontend
 npm install
 ng serve
 
-Configurar src/environments/environment.ts:
+Configurar, no frontend, src/core/api.config.ts:
 
-export const environment = {
-  production: false,
-  apiUrl: 'http://localhost:8080'
-};
+mudar
+export const USE_MOCK_API = true;
+para 
+export const USE_MOCK_API = false; 
+para utilizar os dados do Banco de dados;
+
+O banco de dados sendo utilizado é o Atlas Database, do MongoBD, para alterar ele entre em:
+src/main/resources/application.properties
+e altere a linha 24 para o seu link de conexão fornecido pelo Atlas.
 
 Rodar em http://localhost:4200.
 
@@ -126,5 +131,29 @@ https://angular.dev/
 
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
+
+## Inclusão de aulas e materiais
+
+As aulas e seus conteúdos são subdocumentos do curso no MongoDB. Crie uma aula com `POST /api/v1/courses/{courseId}/aulas`; o corpo deve incluir ao menos um conteúdo do tipo `VIDEO`.
+
+```json
+{
+  "titulo": "Introdução ao Spring",
+  "ordem": 1,
+  "conteudos": [
+    {
+      "titulo": "Visão geral",
+      "tipo": "VIDEO",
+      "ordem": 1,
+      "urlMaterial": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "duracaoSegundos": 600,
+      "resumo": "Conceitos iniciais do curso",
+      "embedding": [0.12, 0.34]
+    }
+  ]
+}
+```
+
+Adicione outros materiais em `POST /api/v1/courses/{courseId}/aulas/{aulaId}/contents`. A aula precisa continuar contendo pelo menos um conteúdo `VIDEO`; `embedding` é uma lista de números. Ambos os endpoints exigem perfil `PROFESSOR` ou `ADMIN`.
 
 Com este guia, o time pode preparar o ambiente de desenvolvimento em Windows, macOS ou Linux e iniciar o trabalho no repositório com segurança e boas práticas.
