@@ -6,6 +6,7 @@ import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDoProfessorResponse;
 import com.example.demo.dto.CursoMaterialRequest;
 import com.example.demo.model.Aula;
+import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
 import com.example.demo.model.MaterialCurso;
 import com.example.demo.model.StatusCurso;
@@ -111,21 +112,28 @@ public class CursoService {
             curso.materiais = new ArrayList<>();
         }
 
+        StatusCurso statusResultante;
         if (request.status() != null) {
             StatusCurso status = StatusCurso.deApi(request.status());
             if (status != StatusCurso.RASCUNHO && status != StatusCurso.EM_REVISAO) {
                 throw new BadRequestException("Um curso só pode ser salvo como RASCUNHO ou EM_REVISAO.");
             }
-            curso.status = status;
-            if (status == StatusCurso.EM_REVISAO) {
-                curso.enviadoEm = Instant.now();
-                curso.motivoRejeicao = null;
-                curso.registrarEvento("ENVIADO", curso.enviadoEm, usuario.nome, null);
-            }
+            statusResultante = status;
         } else if (curso.status == null) {
-            curso.status = StatusCurso.RASCUNHO;
+            statusResultante = StatusCurso.RASCUNHO;
         } else {
-            curso.status = curso.status.canonico();
+            statusResultante = curso.status.canonico();
+        }
+
+        if (statusResultante == StatusCurso.EM_REVISAO) {
+            validarCursoParaRevisao(curso);
+        }
+
+        curso.status = statusResultante;
+        if (statusResultante == StatusCurso.EM_REVISAO) {
+            curso.enviadoEm = Instant.now();
+            curso.motivoRejeicao = null;
+            curso.registrarEvento("ENVIADO", curso.enviadoEm, usuario.nome, null);
         }
 
         if (id == null) {
@@ -134,6 +142,32 @@ public class CursoService {
             cursoRepository.update(curso);
         }
         return curso;
+    }
+
+    private void validarCursoParaRevisao(Curso curso) {
+        if (curso.aulas == null || curso.aulas.isEmpty()) {
+            throw new BadRequestException("O curso deve possuir pelo menos uma aula para envio à revisão.");
+        }
+
+        for (Aula aula : curso.aulas) {
+            if (aula == null) {
+                throw new BadRequestException("Cada aula do curso deve possuir conteúdo.");
+            }
+
+            boolean possuiConteudo = aula.tipo != null && !aula.tipo.isBlank()
+                    || aula.conteudos != null && aula.conteudos.stream().anyMatch(Objects::nonNull);
+            if (!possuiConteudo) {
+                throw new BadRequestException("Cada aula deve possuir pelo menos um conteúdo.");
+            }
+
+            boolean possuiVideo = "VIDEO".equalsIgnoreCase(aula.tipo)
+                    || aula.conteudos != null && aula.conteudos.stream()
+                            .filter(Objects::nonNull)
+                            .anyMatch(conteudo -> conteudo.tipo == Conteudo.Tipo.VIDEO);
+            if (!possuiVideo) {
+                throw new BadRequestException("Cada aula deve possuir pelo menos um conteúdo do tipo VIDEO.");
+            }
+        }
     }
 
     private CursoCatalogoDTO toCatalogoDTO(Curso curso) {
