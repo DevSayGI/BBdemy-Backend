@@ -4,6 +4,7 @@ import com.example.demo.dto.CursoAulaRequest;
 import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDoProfessorResponse;
+import com.example.demo.dto.ConteudoRequest;
 import com.example.demo.dto.CursoMaterialRequest;
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
@@ -20,10 +21,15 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.bson.types.ObjectId;
 
 @ApplicationScoped
@@ -105,9 +111,10 @@ public class CursoService {
         curso.titulo = request.titulo().trim();
         curso.descricao = request.descricao();
         curso.categoria = request.categoria();
-        curso.aulas = mapearAulas(request.aulas(), curso.aulas);
+        Map<String, String> idsAulas = new HashMap<>();
+        curso.aulas = mapearAulas(request.aulas(), curso.aulas, idsAulas);
         if (request.materiais() != null) {
-            curso.materiais = mapearMateriais(request.materiais());
+            curso.materiais = mapearMateriais(request.materiais(), idsAulas);
         } else if (curso.materiais == null) {
             curso.materiais = new ArrayList<>();
         }
@@ -154,19 +161,85 @@ public class CursoService {
                 throw new BadRequestException("Cada aula do curso deve possuir conteúdo.");
             }
 
-            boolean possuiConteudo = aula.tipo != null && !aula.tipo.isBlank()
-                    || aula.conteudos != null && aula.conteudos.stream().anyMatch(Objects::nonNull);
+            boolean possuiConteudo = (aula.tipo != null && !aula.tipo.isBlank())
+                    || (aula.conteudos != null && aula.conteudos.stream().anyMatch(Objects::nonNull))
+                    || possuiMaterialVinculado(aula, curso);
             if (!possuiConteudo) {
                 throw new BadRequestException("Cada aula deve possuir pelo menos um conteúdo.");
             }
 
-            boolean possuiVideo = "VIDEO".equalsIgnoreCase(aula.tipo)
-                    || aula.conteudos != null && aula.conteudos.stream()
+            boolean possuiVideo = ("VIDEO".equalsIgnoreCase(aula.tipo) && urlHttpValida(aula.videoUrl))
+                    || (aula.conteudos != null && aula.conteudos.stream()
                             .filter(Objects::nonNull)
-                            .anyMatch(conteudo -> conteudo.tipo == Conteudo.Tipo.VIDEO);
+                            .anyMatch(conteudo -> conteudo.tipo == Conteudo.Tipo.VIDEO
+                                    && urlHttpValida(conteudo.urlMaterial)))
+                    || possuiVideoEmMaterialVinculado(aula, curso);
             if (!possuiVideo) {
                 throw new BadRequestException("Cada aula deve possuir pelo menos um conteúdo do tipo VIDEO.");
             }
+        }
+
+        validarVinculosDeMateriaisVideo(curso);
+    }
+
+    private boolean possuiMaterialVinculado(Aula aula, Curso curso) {
+        return aula.id != null
+                && curso.materiais != null
+                && curso.materiais.stream()
+                        .filter(Objects::nonNull)
+                        .anyMatch(material -> aula.id.toString().equals(material.aulaId));
+    }
+
+    private boolean possuiVideoEmMaterialVinculado(Aula aula, Curso curso) {
+        return aula.id != null
+                && curso.materiais != null
+                && curso.materiais.stream()
+                        .filter(Objects::nonNull)
+                        .anyMatch(material -> "VIDEO".equalsIgnoreCase(material.tipo)
+                                && aula.id.toString().equals(material.aulaId)
+                                && urlHttpValida(material.url));
+    }
+
+    private void validarVinculosDeMateriaisVideo(Curso curso) {
+        if (curso.materiais == null) {
+            return;
+        }
+        Set<String> idsAulas = curso.aulas.stream()
+                .filter(Objects::nonNull)
+                .filter(aula -> aula.id != null)
+                .map(aula -> aula.id.toString())
+                .collect(java.util.stream.Collectors.toSet());
+        boolean urlInvalida = curso.materiais.stream()
+                .filter(Objects::nonNull)
+                .filter(material -> "VIDEO".equalsIgnoreCase(material.tipo))
+                .anyMatch(material -> !urlHttpValida(material.url));
+        if (urlInvalida) {
+            throw new BadRequestException("Materiais do tipo VIDEO devem possuir uma URL HTTP ou HTTPS.");
+        }
+        boolean vinculoInvalido = curso.materiais.stream()
+                .filter(Objects::nonNull)
+                .filter(material -> "VIDEO".equalsIgnoreCase(material.tipo))
+                .anyMatch(material -> material.aulaId != null
+                        && !material.aulaId.isBlank()
+                        && !idsAulas.contains(material.aulaId));
+        if (vinculoInvalido) {
+            throw new BadRequestException("Materiais do tipo VIDEO devem estar vinculados a uma aula existente.");
+        }
+    }
+
+    private boolean urlHttpValida(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(url.trim());
+            String protocolo = uri.getScheme();
+            return uri.isAbsolute()
+                    && uri.getHost() != null
+                    && protocolo != null
+                    && (protocolo.equalsIgnoreCase("http") || protocolo.equalsIgnoreCase("https"));
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
@@ -208,9 +281,17 @@ public class CursoService {
         }
     }
 
-    private List<Aula> mapearAulas(List<CursoAulaRequest> requests, List<Aula> atuais) {
+    private List<Aula> mapearAulas(
+            List<CursoAulaRequest> requests,
+            List<Aula> atuais,
+            Map<String, String> idsAulas) {
         if (requests == null) {
-            return atuais == null ? new ArrayList<>() : atuais;
+            List<Aula> resultado = atuais == null ? new ArrayList<>() : atuais;
+            resultado.stream()
+                    .filter(Objects::nonNull)
+                    .filter(aula -> aula.id != null)
+                    .forEach(aula -> idsAulas.put(aula.id.toString(), aula.id.toString()));
+            return resultado;
         }
         List<Aula> resultado = new ArrayList<>();
         for (int i = 0; i < requests.size(); i++) {
@@ -221,10 +302,17 @@ public class CursoService {
             Aula existente = buscarAulaAtual(request.id(), atuais);
             Aula aula = existente == null ? new Aula() : existente;
             aula.id = idAula(request.id(), existente);
+            if (request.id() != null) {
+                idsAulas.put(request.id(), aula.id.toString());
+            }
+            idsAulas.put(aula.id.toString(), aula.id.toString());
             aula.titulo = request.titulo();
             aula.tipo = request.tipo();
             aula.videoUrl = request.videoUrl();
             aula.duracaoMin = request.duracaoMin();
+            if (request.conteudos() != null) {
+                aula.conteudos = mapearConteudos(request.conteudos());
+            }
             aula.ordem = i + 1;
             if (aula.dataCriacao == null) {
                 aula.dataCriacao = Instant.now();
@@ -253,7 +341,39 @@ public class CursoService {
         return id != null && ObjectId.isValid(id) ? new ObjectId(id) : new ObjectId();
     }
 
-    private List<MaterialCurso> mapearMateriais(List<CursoMaterialRequest> requests) {
+    private List<Conteudo> mapearConteudos(List<ConteudoRequest> requests) {
+        List<Conteudo> resultado = new ArrayList<>();
+        Set<Integer> ordens = new HashSet<>();
+        for (ConteudoRequest request : requests) {
+            if (request == null
+                    || request.titulo() == null || request.titulo().isBlank()
+                    || request.tipo() == null
+                    || request.ordem() == null || request.ordem() < 0
+                    || request.duracaoSegundos() != null && request.duracaoSegundos() < 0
+                    || request.urlMaterial() != null && !urlHttpValida(request.urlMaterial())) {
+                throw new BadRequestException("Cada conteúdo deve possuir título, tipo e ordem válidos.");
+            }
+            if (!ordens.add(request.ordem())) {
+                throw new BadRequestException("A ordem dos conteúdos deve ser única dentro da aula.");
+            }
+            Conteudo conteudo = new Conteudo();
+            conteudo.id = new ObjectId();
+            conteudo.titulo = request.titulo().trim();
+            conteudo.tipo = request.tipo();
+            conteudo.ordem = request.ordem();
+            conteudo.urlMaterial = request.urlMaterial();
+            conteudo.duracaoSegundos = request.duracaoSegundos() == null ? 0 : request.duracaoSegundos();
+            conteudo.resumo = request.resumo();
+            conteudo.embedding = request.embedding();
+            conteudo.dataCriacao = Instant.now();
+            resultado.add(conteudo);
+        }
+        return resultado;
+    }
+
+    private List<MaterialCurso> mapearMateriais(
+            List<CursoMaterialRequest> requests,
+            Map<String, String> idsAulas) {
         if (requests == null) {
             return new ArrayList<>();
         }
@@ -267,7 +387,9 @@ public class CursoService {
                     material.nome = request.nome();
                     material.tipo = request.tipo();
                     material.url = request.url();
-                    material.aulaId = request.aulaId();
+                    material.aulaId = request.aulaId() == null || request.aulaId().isBlank()
+                            ? null
+                            : idsAulas.getOrDefault(request.aulaId(), request.aulaId());
                     return material;
                 })
                 .toList();
