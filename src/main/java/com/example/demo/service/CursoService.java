@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -47,16 +48,87 @@ public class CursoService {
     SecurityIdentity identity;
 
     public List<CursoCatalogoDTO> listarPublicados(Integer page, Integer size) {
-        var cursos = cursoRepository.findPublished();
+        return listarPublicados(page, size, null, null, null, null);
+    }
+
+    public List<CursoCatalogoDTO> listarPublicados(
+            Integer page,
+            Integer size,
+            String nome,
+            String categoria,
+            String autor,
+            String assunto) {
+        String nomeNormalizado = normalizarFiltro(nome);
+        String categoriaNormalizada = normalizarFiltro(categoria);
+        String autorNormalizado = normalizarFiltro(autor);
+        String assuntoNormalizado = normalizarFiltro(assunto);
+
+        boolean possuiFiltros = !nomeNormalizado.isEmpty()
+                || !categoriaNormalizada.isEmpty()
+                || !autorNormalizado.isEmpty()
+                || !assuntoNormalizado.isEmpty();
+        if (!possuiFiltros) {
+            var consulta = cursoRepository.findPublished();
+            if (page != null || size != null) {
+                int pagina = page == null ? 0 : page;
+                int tamanho = size == null ? 12 : size;
+                consulta.page(Page.of(pagina, tamanho));
+            }
+            return consulta.list()
+                    .stream()
+                    .map(this::toCatalogoDTO)
+                    .toList();
+        }
+
+        List<Curso> cursos = cursoRepository.findPublished().list().stream()
+                .filter(Objects::nonNull)
+                .filter(curso -> nomeNormalizado.isEmpty()
+                        || normalizarFiltro(curso.titulo).contains(nomeNormalizado))
+                .filter(curso -> categoriaNormalizada.isEmpty()
+                        || normalizarFiltro(curso.categoria).equals(categoriaNormalizada))
+                .filter(curso -> assuntoNormalizado.isEmpty()
+                        || normalizarFiltro(curso.descricao).contains(assuntoNormalizado))
+                .toList();
+
+        if (!autorNormalizado.isEmpty()) {
+            List<ObjectId> idsAutores = cursos.stream()
+                    .map(curso -> curso.autorId)
+                    .filter(Objects::nonNull)
+                    .filter(ObjectId::isValid)
+                    .map(ObjectId::new)
+                    .distinct()
+                    .toList();
+            Set<String> autoresCorrespondentes = new HashSet<>();
+            if (!idsAutores.isEmpty()) {
+                for (Usuario usuario : Usuario.find("_id in ?1", idsAutores).list().stream()
+                        .map(Usuario.class::cast)
+                        .toList()) {
+                    if (usuario.nome != null && normalizarFiltro(usuario.nome).contains(autorNormalizado)) {
+                        autoresCorrespondentes.add(usuario.id.toString());
+                    }
+                }
+            }
+            cursos = cursos.stream()
+                    .filter(curso -> autoresCorrespondentes.contains(curso.autorId))
+                    .toList();
+        }
+
         if (page != null || size != null) {
             int pagina = page == null ? 0 : page;
             int tamanho = size == null ? 12 : size;
-            cursos.page(Page.of(pagina, tamanho));
+            cursos = cursos.stream()
+                    .skip((long) pagina * tamanho)
+                    .limit(tamanho)
+                    .toList();
         }
-        return cursos.list()
-                .stream()
+
+        return cursos.stream()
                 .map(this::toCatalogoDTO)
                 .toList();
+    }
+
+    private static String normalizarFiltro(String valor) {
+        return valor == null ? "" : valor.trim().toLowerCase(Locale.ROOT);
     }
 
     public List<CursoDoProfessorResponse> listarDoProfessorAutenticado() {
