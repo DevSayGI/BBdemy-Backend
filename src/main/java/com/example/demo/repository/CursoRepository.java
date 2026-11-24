@@ -17,6 +17,11 @@ public class CursoRepository implements PanacheMongoRepository<Curso> {
         return find("status in ?1", List.of("EM_REVISAO", "PENDENTE"));
     }
 
+    public PanacheQuery<Curso> findCandidatesForSimilarity() {
+        return find("status in ?1", List.of(
+                "PUBLICADO", "APROVADO", "PUBLISHED", "EM_REVISAO", "PENDENTE"));
+    }
+
     public PanacheQuery<Curso> findByStatus(StatusCurso status) {
         return switch (status.canonico()) {
             case PUBLICADO -> find("status in ?1", List.of("PUBLICADO", "APROVADO", "PUBLISHED"));

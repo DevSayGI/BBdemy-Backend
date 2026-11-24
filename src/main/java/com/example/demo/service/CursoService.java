@@ -3,9 +3,11 @@ package com.example.demo.service;
 import com.example.demo.dto.CursoAulaRequest;
 import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.dto.CursoCreateRequest;
+import com.example.demo.dto.CursoDetalheResponse;
 import com.example.demo.dto.CursoDoProfessorResponse;
 import com.example.demo.dto.ConteudoRequest;
 import com.example.demo.dto.CursoMaterialRequest;
+import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
@@ -30,18 +32,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.jboss.logging.Logger;
 import org.bson.types.ObjectId;
 
 @ApplicationScoped
 public class CursoService {
 
     private static final int RESUMO_MAX_LENGTH = 160;
+    private static final Logger LOG = Logger.getLogger(CursoService.class);
 
     @Inject
     CursoRepository cursoRepository;
 
     @Inject
     InscricaoRepository inscricaoRepository;
+
+    @Inject
+    CursoDetalheService cursoDetalheService;
+
+    @Inject
+    SimilaridadeCursoService similaridadeCursoService;
 
     @Inject
     SecurityIdentity identity;
@@ -74,7 +84,7 @@ public class CursoService {
                 .toList();
     }
 
-    public Curso salvar(CursoCreateRequest request, String id) {
+    public CursoDetalheResponse salvar(CursoCreateRequest request, String id) {
         validarRequest(request);
         Usuario usuario = usuarioAutenticado();
         if (!identity.hasRole("PROFESSOR") && !identity.hasRole("ADMIN")) {
@@ -148,7 +158,18 @@ public class CursoService {
         } else {
             cursoRepository.update(curso);
         }
-        return curso;
+        List<CursoSemelhanteResponse> cursosSemelhantes;
+        try {
+            cursosSemelhantes = similaridadeCursoService.buscarSemelhantes(
+                    curso.titulo,
+                    curso.descricao,
+                    curso.categoria,
+                    curso.id.toString());
+        } catch (Exception e) {
+            LOG.warn("Falha ao consultar cursos semelhantes; o salvamento do curso foi concluído.", e);
+            cursosSemelhantes = List.of();
+        }
+        return cursoDetalheService.resposta(curso).comCursosSemelhantes(cursosSemelhantes);
     }
 
     private void validarCursoParaRevisao(Curso curso) {

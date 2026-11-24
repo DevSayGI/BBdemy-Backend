@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.dto.CursoResponse;
 import com.example.demo.dto.CursoPendenteResponse;
 import com.example.demo.model.Curso;
+import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
@@ -23,6 +24,13 @@ public class CuradoriaService {
 
     @Inject
     SecurityIdentity identity;
+
+    @Inject
+    SimilaridadeCursoService similaridadeCursoService;
+
+    public List<CursoSemelhanteResponse> cursosSemelhantes(String courseId) {
+        return similaridadeCursoService.buscarSemelhantesPorCurso(courseId);
+    }
 
     public List<CursoResponse> listarPendentes() {
         return cursoRepository.findPending()

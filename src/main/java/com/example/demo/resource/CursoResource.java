@@ -3,8 +3,11 @@ package com.example.demo.resource;
 import com.example.demo.dto.CursoCatalogoDTO;
 import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDetalheResponse;
+import com.example.demo.dto.CursoSemelhanteResponse;
+import com.example.demo.dto.VerificarSemelhantesRequest;
 import com.example.demo.service.CursoDetalheService;
 import com.example.demo.service.CursoService;
+import com.example.demo.service.SimilaridadeCursoService;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.*;
@@ -23,9 +26,9 @@ public class CursoResource {
     @POST
     @RolesAllowed({"PROFESSOR", "ADMIN"})
     public Response adicionar(CursoCreateRequest request) {
-        var curso = cursoService.salvar(request, null);
+        var resposta = cursoService.salvar(request, null);
         return Response.status(Response.Status.CREATED)
-                .entity(cursoDetalheService.resposta(curso))
+                .entity(resposta)
                 .build();
     }
 
@@ -33,6 +36,9 @@ public class CursoResource {
 
     @Inject
     CursoService cursoService;
+
+    @Inject
+    SimilaridadeCursoService similaridadeCursoService;
 
     @GET
     public List<CursoCatalogoDTO> listar(
@@ -50,7 +56,14 @@ public class CursoResource {
     @Path("/{id}")
     @RolesAllowed({"PROFESSOR", "ADMIN"})
     public CursoDetalheResponse editar(@PathParam("id") String id, CursoCreateRequest request) {
-        return cursoDetalheService.resposta(cursoService.salvar(request, id));
+        return cursoService.salvar(request, id);
+    }
+
+    @POST
+    @Path("/semelhantes")
+    @RolesAllowed({"PROFESSOR", "ADMIN"})
+    public List<CursoSemelhanteResponse> semelhantes(VerificarSemelhantesRequest request) {
+        return similaridadeCursoService.buscarSemelhantes(request);
     }
 
     @Inject

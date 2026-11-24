@@ -136,7 +136,7 @@ https://nodejs.org/docs/latest/api/
 
 `GET /alunos/me/recomendacoes` (rota do front) devolve até `limite` cursos (padrão 5, máximo 20) no formato `[{ id, titulo, categoria, motivo, origem }]`.
 
-**Modelo de IA:** `all-MiniLM-L6-v2`, pelo LangChain4j (`langchain4j-embeddings-all-minilm-l6-v2-q`). Ele roda dentro do próprio backend: é gratuito, não precisa de chave de API nem de internet, e é carregado no primeiro uso. O serviço `ai/EmbeddingService` é a peça compartilhada da IA e deve ser reaproveitado pela identificação de cursos semelhantes (BE-18).
+**Modelo de IA:** `all-MiniLM-L6-v2`, pelo LangChain4j (`langchain4j-embeddings-all-minilm-l6-v2-q`). Ele roda dentro do próprio backend: é gratuito, não precisa de chave de API nem de internet, e é carregado no primeiro uso. A identificação de cursos semelhantes (BE-18) usa comparação lexical em Java e não depende deste modelo.
 
 Como a recomendação é feita:
 
@@ -148,6 +148,13 @@ Como a recomendação é feita:
 Regras: só cursos `PUBLICADO`; nunca cursos em que o usuário já está inscrito (inclui os concluídos) nem os que ele criou.
 
 **Fallback** (`ai/RecomendacaoFallbackService`, seções 2.4.3 e 2.4.5): sem histórico, com a IA desligada (`bbdemy.ia.habilitada=false`) ou se o modelo falhar, a rota continua respondendo com os cursos mais procurados e, no empate, os mais recentes. Nesse caso `origem` vem `FALLBACK`; com IA, `IA`. O BE-16 completa o fallback com a área e os interesses do funcionário.
+
+## Identificação de cursos semelhantes (BE-18)
+
+- `POST /cursos/semelhantes` (PROFESSOR ou ADMIN) recebe JSON com `cursoId` opcional e `titulo`, `descricao` e `categoria`; campos de texto nulos ou vazios são aceitos e, se todos estiverem vazios, retorna `[]`. Devolve até cinco candidatos em `PUBLICADO` ou `EM_REVISAO` (incluindo os status legados equivalentes), em ordem decrescente de similaridade, excluindo `cursoId` quando informado.
+- `GET /cursos/{courseId}/semelhantes` (ADMIN) compara o curso selecionado na curadoria, sem incluir o próprio curso. Um `courseId` inválido retorna `400`; um ID válido sem curso correspondente retorna `404`.
+- Cada item devolvido contém `id`, `titulo`, `categoria`, `status` canônico, `autorId`, `similaridade` (0 a 1, arredondada para duas casas) e `criteriosEmComum` (lista com `TITULO`, `DESCRICAO` e/ou `ASSUNTO`). A comparação usa tokens normalizados sem acentos, pontuação ou stopwords básicas em português; o score é `0,50 × Jaccard(título) + 0,35 × Jaccard(descrição) + 0,15 × Jaccard(categoria)`. O limiar mínimo `0,30` é aplicado ao score bruto, antes do arredondamento.
+- `POST /cursos` (201) e `PUT /cursos/{id}` (200) incluem `cursosSemelhantes` na resposta detalhada `CursoDetalheResponse`. Falhas ao consultar similaridade são registradas e retornam essa lista vazia, sem desfazer nem bloquear o salvamento. `GET /cursos/{id}` mantém o campo como lista vazia na resposta de detalhes.
 
 ## Fórum do curso (BE-10A)
 

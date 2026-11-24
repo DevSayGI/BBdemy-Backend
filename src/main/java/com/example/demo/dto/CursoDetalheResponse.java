@@ -28,7 +28,73 @@ public record CursoDetalheResponse(
         int duracaoTotalSegundos,
         List<AulaItem> aulas,
         Instant enviadoEm,
-        List<HistoricoItem> historico) {
+        List<HistoricoItem> historico,
+        List<CursoSemelhanteResponse> cursosSemelhantes) {
+
+    public CursoDetalheResponse(
+            String id,
+            String titulo,
+            String descricao,
+            String categoria,
+            String status,
+            Double avaliacaoMedia,
+            String autorId,
+            String instrutor,
+            Autor autor,
+            List<MaterialCurso> materiais,
+            boolean iniciado,
+            int totalAulas,
+            int totalConteudos,
+            int duracaoTotalSegundos,
+            List<AulaItem> aulas,
+            Instant enviadoEm,
+            List<HistoricoItem> historico) {
+        this(
+                id,
+                titulo,
+                descricao,
+                categoria,
+                status,
+                avaliacaoMedia,
+                autorId,
+                instrutor,
+                autor,
+                materiais,
+                iniciado,
+                totalAulas,
+                totalConteudos,
+                duracaoTotalSegundos,
+                aulas,
+                enviadoEm,
+                historico,
+                List.of());
+    }
+
+    public CursoDetalheResponse {
+        cursosSemelhantes = cursosSemelhantes == null ? List.of() : List.copyOf(cursosSemelhantes);
+    }
+
+    public CursoDetalheResponse comCursosSemelhantes(List<CursoSemelhanteResponse> semelhantes) {
+        return new CursoDetalheResponse(
+                id,
+                titulo,
+                descricao,
+                categoria,
+                status,
+                avaliacaoMedia,
+                autorId,
+                instrutor,
+                autor,
+                materiais,
+                iniciado,
+                totalAulas,
+                totalConteudos,
+                duracaoTotalSegundos,
+                aulas,
+                enviadoEm,
+                historico,
+                semelhantes);
+    }
 
     public record Autor(String id, String nome) {
     }
