@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.CursoDetalheResponse;
+import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.model.Curso;
 import com.example.demo.model.MaterialCurso;
 import com.example.demo.model.StatusCurso;
@@ -16,15 +17,21 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import org.bson.types.ObjectId;
+import org.jboss.logging.Logger;
 
 @ApplicationScoped
 public class CursoDetalheService {
+
+    private static final Logger LOG = Logger.getLogger(CursoDetalheService.class);
 
     @Inject
     CursoRepository cursoRepository;
 
     @Inject
     AcessoCursoService acessoCursoService;
+
+    @Inject
+    SimilaridadeCursoService similaridadeCursoService;
 
     public CursoDetalheResponse buscar(String id, SecurityIdentity identity) {
         if (id == null || !ObjectId.isValid(id)) {
@@ -41,7 +48,22 @@ public class CursoDetalheService {
             throw new NotFoundException("Curso não encontrado.");
         }
 
-        return resposta(curso, podeVerInformacoesDeEnvio);
+        CursoDetalheResponse detalhes = resposta(curso, podeVerInformacoesDeEnvio);
+        if (status != StatusCurso.EM_REVISAO || !podeVerInformacoesDeEnvio) {
+            return detalhes;
+        }
+
+        try {
+            List<CursoSemelhanteResponse> cursosSemelhantes = similaridadeCursoService.buscarSemelhantes(
+                    curso.titulo,
+                    curso.descricao,
+                    curso.categoria,
+                    curso.id.toString());
+            return detalhes.comCursosSemelhantes(cursosSemelhantes);
+        } catch (Exception e) {
+            LOG.warn("Falha ao consultar cursos semelhantes para os detalhes do curso.", e);
+            return detalhes;
+        }
     }
 
     public CursoDetalheResponse resposta(Curso curso) {

@@ -156,6 +156,12 @@ Regras: só cursos `PUBLICADO`; nunca cursos em que o usuário já está inscrit
 - Cada item devolvido contém `id`, `titulo`, `categoria`, `status` canônico, `autorId`, `similaridade` (0 a 1, arredondada para duas casas) e `criteriosEmComum` (lista com `TITULO`, `DESCRICAO` e/ou `ASSUNTO`). A comparação usa tokens normalizados sem acentos, pontuação ou stopwords básicas em português; o score é `0,50 × Jaccard(título) + 0,35 × Jaccard(descrição) + 0,15 × Jaccard(categoria)`. O limiar mínimo `0,30` é aplicado ao score bruto, antes do arredondamento.
 - `POST /cursos` (201) e `PUT /cursos/{id}` (200) incluem `cursosSemelhantes` na resposta detalhada `CursoDetalheResponse`. Falhas ao consultar similaridade são registradas e retornam essa lista vazia, sem desfazer nem bloquear o salvamento. `GET /cursos/{id}` mantém o campo como lista vazia na resposta de detalhes.
 
+## Similaridade na curadoria (BE-19)
+
+- As filas administrativas `GET /admin/cursos?status=EM_REVISAO` (incluindo o alias legado `PENDENTE`) e `GET /cursos/pendentes` incluem `cursosSemelhantes` em cada curso pendente. A lista usa a comparação BE-18 e exclui o próprio curso.
+- `GET /cursos/{id}` também inclui semelhantes quando o curso está em revisão e é consultado por ADMIN ou pelo professor autor. Para cursos publicados, inclusive no catálogo público `GET /cursos`, o campo permanece `[]`.
+- A rota dedicada `GET /cursos/{courseId}/semelhantes` continua restrita a ADMIN. A similaridade é apenas informação para apoiar a decisão: aprovar e rejeitar mantêm seu fluxo atual, sem bloqueio automático. Se a busca falhar nas listagens ou nos detalhes, o backend registra aviso e retorna `cursosSemelhantes: []`.
+
 ## Fórum do curso (BE-10A)
 
 O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).

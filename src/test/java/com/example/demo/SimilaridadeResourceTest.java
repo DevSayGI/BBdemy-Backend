@@ -295,6 +295,102 @@ class SimilaridadeResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "admin-similaridade@teste.com", roles = "ADMIN")
+    void adminVeSemelhantesNasListagensEDetalhesAntesDaDecisao() {
+        Curso emRevisao = criarCursoExato(
+                "Introdução à segurança de dados",
+                "Proteção de dados corporativos.",
+                "Segurança",
+                StatusCurso.EM_REVISAO);
+        Curso publicado = criarCursoExato(
+                "Introdução a segurança de dados",
+                "Proteção dos dados corporativos.",
+                "Segurança",
+                StatusCurso.PUBLICADO);
+        Curso paraRejeitar = criarCursoExato(
+                "Curso de atendimento ao cliente",
+                "Boas práticas de atendimento.",
+                "Atendimento",
+                StatusCurso.EM_REVISAO);
+
+        given()
+        .when()
+                .get("/admin/cursos?status=EM_REVISAO")
+        .then()
+                .statusCode(200)
+                .body("find { it.id == '%s' }.cursosSemelhantes[0].id".formatted(emRevisao.id),
+                        equalTo(publicado.id.toString()))
+                .body("find { it.id == '%s' }.cursosSemelhantes.id".formatted(emRevisao.id),
+                        not(hasItem(emRevisao.id.toString())));
+
+        given()
+        .when()
+                .get("/cursos/pendentes")
+        .then()
+                .statusCode(200)
+                .body("find { it.id == '%s' }.cursosSemelhantes[0].id".formatted(emRevisao.id),
+                        equalTo(publicado.id.toString()))
+                .body("find { it.id == '%s' }.cursosSemelhantes.id".formatted(emRevisao.id),
+                        not(hasItem(emRevisao.id.toString())));
+
+        given()
+        .when()
+                .get("/cursos/{id}", emRevisao.id.toString())
+        .then()
+                .statusCode(200)
+                .body("cursosSemelhantes[0].id", equalTo(publicado.id.toString()))
+                .body("cursosSemelhantes.id", not(hasItem(emRevisao.id.toString())));
+
+        given()
+        .when()
+                .get("/cursos/{courseId}/semelhantes", emRevisao.id.toString())
+        .then()
+                .statusCode(200)
+                .body("id", hasItem(publicado.id.toString()))
+                .body("id", not(hasItem(emRevisao.id.toString())));
+
+        given()
+        .when()
+                .post("/cursos/{courseId}/aprovar", emRevisao.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("PUBLICADO"));
+
+        given()
+                .contentType("application/json")
+                .body(Map.of("motivo", "Conteúdo precisa de ajustes."))
+        .when()
+                .post("/cursos/{courseId}/rejeitar", paraRejeitar.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("REJEITADO"));
+
+        given()
+        .when()
+                .get("/cursos/{id}", publicado.id.toString())
+        .then()
+                .statusCode(200)
+                .body("cursosSemelhantes", org.hamcrest.Matchers.empty());
+    }
+
+    @Test
+    void catalogoPublicoMantemSemelhantesVazio() {
+        Curso publicado = criarCursoExato(
+                "Curso publicado no catálogo",
+                "Descrição de catálogo.",
+                "Tecnologia",
+                StatusCurso.PUBLICADO);
+
+        given()
+        .when()
+                .get("/cursos")
+        .then()
+                .statusCode(200)
+                .body("find { it.id == '%s' }.cursosSemelhantes".formatted(publicado.id),
+                        org.hamcrest.Matchers.empty());
+    }
+
+    @Test
     @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
     void curadoriaDeSemelhantesBloqueiaProfessor() {
         Curso curso = criarCurso(
