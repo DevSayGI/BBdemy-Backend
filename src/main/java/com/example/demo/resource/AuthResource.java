@@ -43,6 +43,12 @@ public class AuthResource {
                     .entity(Map.of("error", "E-mail já cadastrado"))
                     .build();
         }
+        if (usuarioService.matriculaExiste(dto.getMatricula())){
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(Map.of("error", "Matricula já cadastrada"))
+                    .build();        
+        }
+
         Usuario usuario = usuarioService.cadastrar(dto.getNome(), dto.getEmail(), dto.getSenha(), dto.getMatricula());
         return Response.status(Response.Status.CREATED)
                 .entity(UsuarioResponse.de(usuario))
