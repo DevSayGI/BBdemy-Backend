@@ -29,7 +29,51 @@ public record CursoDetalheResponse(
         List<AulaItem> aulas,
         Instant enviadoEm,
         List<HistoricoItem> historico,
-        List<CursoSemelhanteResponse> cursosSemelhantes) {
+        List<CursoSemelhanteResponse> cursosSemelhantes,
+        Long visualizacoes,
+        Integer pontuacaoTotal) {
+
+    public CursoDetalheResponse(
+            String id,
+            String titulo,
+            String descricao,
+            String categoria,
+            String status,
+            Double avaliacaoMedia,
+            String autorId,
+            String instrutor,
+            Autor autor,
+            List<MaterialCurso> materiais,
+            boolean iniciado,
+            int totalAulas,
+            int totalConteudos,
+            int duracaoTotalSegundos,
+            List<AulaItem> aulas,
+            Instant enviadoEm,
+            List<HistoricoItem> historico,
+            List<CursoSemelhanteResponse> cursosSemelhantes) {
+        this(
+                id,
+                titulo,
+                descricao,
+                categoria,
+                status,
+                avaliacaoMedia,
+                autorId,
+                instrutor,
+                autor,
+                materiais,
+                iniciado,
+                totalAulas,
+                totalConteudos,
+                duracaoTotalSegundos,
+                aulas,
+                enviadoEm,
+                historico,
+                cursosSemelhantes,
+                0L,
+                0);
+    }
 
     public CursoDetalheResponse(
             String id,
@@ -67,11 +111,15 @@ public record CursoDetalheResponse(
                 aulas,
                 enviadoEm,
                 historico,
-                List.of());
+                List.of(),
+                0L,
+                0);
     }
 
     public CursoDetalheResponse {
         cursosSemelhantes = cursosSemelhantes == null ? List.of() : List.copyOf(cursosSemelhantes);
+        visualizacoes = visualizacoes == null ? 0L : visualizacoes;
+        pontuacaoTotal = pontuacaoTotal == null ? 0 : pontuacaoTotal;
     }
 
     public CursoDetalheResponse comCursosSemelhantes(List<CursoSemelhanteResponse> semelhantes) {
@@ -93,7 +141,9 @@ public record CursoDetalheResponse(
                 aulas,
                 enviadoEm,
                 historico,
-                semelhantes);
+                semelhantes,
+                visualizacoes,
+                pontuacaoTotal);
     }
 
     public record Autor(String id, String nome) {

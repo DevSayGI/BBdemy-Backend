@@ -137,7 +137,10 @@ public class CursoDetalheService {
                 duracaoTotal,
                 aulas,
                 incluirEnviadoEm ? curso.enviadoEm : null,
-                historico);
+                historico,
+                List.of(),
+                curso.visualizacoes == null ? 0L : curso.visualizacoes,
+                curso.pontuacaoTotal == null ? 0 : curso.pontuacaoTotal);
     }
 
     // Quem ainda não tem acesso vê o nome e o tipo dos materiais, mas não o link.

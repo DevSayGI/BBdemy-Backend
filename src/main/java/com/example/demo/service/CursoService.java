@@ -8,6 +8,7 @@ import com.example.demo.dto.CursoDoProfessorResponse;
 import com.example.demo.dto.ConteudoRequest;
 import com.example.demo.dto.CursoMaterialRequest;
 import com.example.demo.dto.CursoSemelhanteResponse;
+import com.example.demo.dto.VisualizacaoResponse;
 import com.example.demo.model.Aula;
 import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
@@ -67,6 +68,20 @@ public class CursoService {
                 .stream()
                 .map(this::toCatalogoDTO)
                 .toList();
+    }
+
+    public VisualizacaoResponse registrarVisualizacao(String courseId) {
+        if (courseId == null || !ObjectId.isValid(courseId)) {
+            throw new BadRequestException("courseId deve ser um ObjectId válido.");
+        }
+        Curso curso = cursoRepository.incrementarVisualizacoes(new ObjectId(courseId));
+        if (curso == null) {
+            throw new NotFoundException("Curso não encontrado.");
+        }
+
+        return new VisualizacaoResponse(
+                curso.id.toString(),
+                curso.visualizacoes == null ? 0L : curso.visualizacoes);
     }
 
     public List<CursoDoProfessorResponse> listarDoProfessorAutenticado() {

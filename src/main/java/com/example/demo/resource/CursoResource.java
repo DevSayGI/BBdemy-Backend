@@ -5,10 +5,15 @@ import com.example.demo.dto.CursoCreateRequest;
 import com.example.demo.dto.CursoDetalheResponse;
 import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.dto.VerificarSemelhantesRequest;
+import com.example.demo.dto.AvaliarCursoRequest;
+import com.example.demo.dto.AvaliacaoResponse;
+import com.example.demo.dto.VisualizacaoResponse;
+import com.example.demo.service.AvaliacaoService;
 import com.example.demo.service.CursoDetalheService;
 import com.example.demo.service.CursoService;
 import com.example.demo.service.SimilaridadeCursoService;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -19,11 +24,11 @@ import jakarta.inject.Inject;
 
 @Path("/cursos")
 @Produces(MediaType.APPLICATION_JSON)
-@Consumes(MediaType.APPLICATION_JSON)
 @ApplicationScoped
 public class CursoResource {
 
     @POST
+    @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed({"PROFESSOR", "ADMIN"})
     public Response adicionar(CursoCreateRequest request) {
         var resposta = cursoService.salvar(request, null);
@@ -40,6 +45,9 @@ public class CursoResource {
     @Inject
     SimilaridadeCursoService similaridadeCursoService;
 
+    @Inject
+    AvaliacaoService avaliacaoService;
+
     @GET
     public List<CursoCatalogoDTO> listar(
             @QueryParam("page") Integer page,
@@ -54,6 +62,7 @@ public class CursoResource {
 
     @PUT
     @Path("/{id}")
+    @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed({"PROFESSOR", "ADMIN"})
     public CursoDetalheResponse editar(@PathParam("id") String id, CursoCreateRequest request) {
         return cursoService.salvar(request, id);
@@ -61,9 +70,30 @@ public class CursoResource {
 
     @POST
     @Path("/semelhantes")
+    @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed({"PROFESSOR", "ADMIN"})
     public List<CursoSemelhanteResponse> semelhantes(VerificarSemelhantesRequest request) {
         return similaridadeCursoService.buscarSemelhantes(request);
+    }
+
+    @POST
+    @Path("/{courseId}/visualizacoes")
+    @PermitAll
+    public VisualizacaoResponse registrarVisualizacao(@PathParam("courseId") String courseId) {
+        return cursoService.registrarVisualizacao(courseId);
+    }
+
+    @POST
+    @Path("/{courseId}/avaliacoes")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public Response avaliar(
+            @PathParam("courseId") String courseId,
+            AvaliarCursoRequest request) {
+        AvaliacaoResponse resposta = avaliacaoService.avaliar(courseId, request);
+        return Response.status(Response.Status.CREATED)
+                .entity(resposta)
+                .build();
     }
 
     @Inject

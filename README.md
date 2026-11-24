@@ -162,6 +162,14 @@ Regras: só cursos `PUBLICADO`; nunca cursos em que o usuário já está inscrit
 - `GET /cursos/{id}` também inclui semelhantes quando o curso está em revisão e é consultado por ADMIN ou pelo professor autor. Para cursos publicados, inclusive no catálogo público `GET /cursos`, o campo permanece `[]`.
 - A rota dedicada `GET /cursos/{courseId}/semelhantes` continua restrita a ADMIN. A similaridade é apenas informação para apoiar a decisão: aprovar e rejeitar mantêm seu fluxo atual, sem bloqueio automático. Se a busca falhar nas listagens ou nos detalhes, o backend registra aviso e retorna `cursosSemelhantes: []`.
 
+## Pontos, avaliações e visualizações (BE-20)
+
+- `POST /cursos/{courseId}/visualizacoes` é público, incrementa `visualizacoes` e devolve `{ cursoId, visualizacoes }`. Visualizações não concedem pontos.
+- Após matrícula e conclusão do curso, um usuário autenticado pode enviar `POST /cursos/{courseId}/avaliacoes` com `{ "nota": 1..5, "comentario": "opcional" }`. Cada aluno avalia o curso uma vez; uma repetição retorna `409`. A resposta `201` inclui a avaliação, `pontosGerados`, `avaliacaoMedia` e `pontuacaoTotal`.
+- Os pontos do criador são `10 × nota` por avaliação, sem teto; o valor é somado ao saldo em `Usuario.pontos` e ao total do curso em `Curso.pontuacaoTotal`. A média do curso é recalculada com duas casas decimais.
+- `GET /usuario/me/pontos` retorna `{ usuarioId, nome, pontos, cursosCriados }`; cada resumo inclui `cursoId`, `titulo`, `visualizacoes`, `avaliacaoMedia` e `pontuacaoTotal`. Os endpoints de perfil existentes continuam expondo `pontos`.
+- `CursoDetalheResponse` e `CursoDoProfessorResponse` também expõem `visualizacoes` e `pontuacaoTotal`; valores ausentes em documentos antigos são tratados como zero.
+
 ## Fórum do curso (BE-10A)
 
 O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter um documento de inscrição na coleção `inscricao` com `usuarioId` e `cursoId` iguais aos IDs MongoDB (ObjectId em texto). Professores só acessam cursos cujo `autorId` corresponde ao próprio usuário; administradores podem acessar qualquer curso aprovado. A inscrição é criada pelo endpoint `POST /cursos/{courseId}/inscricoes` (BE-11, abaixo).
