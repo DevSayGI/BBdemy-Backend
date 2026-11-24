@@ -6,6 +6,8 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
+import com.example.demo.model.Aula;
+import com.example.demo.model.Conteudo;
 import com.example.demo.model.Curso;
 import com.example.demo.model.Perfil;
 import com.example.demo.model.StatusCurso;
@@ -65,7 +67,8 @@ class CuradoriaResourceTest {
                         "descricao", "Aguardando curadoria",
                         "autorId", "autor-ignorado",
                         "categoria", "Tecnologia",
-                        "status", "EM_REVISAO"))
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(aulaComVideo())))
         .when()
                 .post("/cursos")
         .then()
@@ -97,6 +100,38 @@ class CuradoriaResourceTest {
                 .post("/cursos")
         .then()
                 .statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveCriarCursoDiretamenteEmRevisaoSemAulas() {
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", "Curso sem aulas",
+                        "status", "EM_REVISAO"))
+        .when()
+                .post("/cursos")
+        .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveSalvarRascunhoSemAulas() {
+        String titulo = "Rascunho incompleto " + new ObjectId();
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", titulo,
+                        "status", "RASCUNHO"))
+        .when()
+                .post("/cursos")
+        .then()
+                .statusCode(201)
+                .body("status", equalTo("RASCUNHO"));
+
+        cursosTeste.add(cursoRepository.find("titulo", titulo).firstResult());
     }
 
     @Test
@@ -401,7 +436,8 @@ class CuradoriaResourceTest {
                         "titulo", cursoPendente.titulo + " v2",
                         "descricao", "Versão revisada",
                         "categoria", "Tecnologia",
-                        "status", "EM_REVISAO"))
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(aulaComVideo())))
         .when()
                 .put("/cursos/{id}", cursoPendente.id.toString())
         .then()
@@ -415,6 +451,268 @@ class CuradoriaResourceTest {
 
         Curso atualizado = cursoRepository.findById(cursoPendente.id);
         org.junit.jupiter.api.Assertions.assertEquals(3, atualizado.historico.size());
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarRascunhoSemAulasParaRevisao() {
+        Curso rascunho = criarCurso("Rascunho sem aulas", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO"))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                StatusCurso.RASCUNHO,
+                cursoRepository.findById(rascunho.id).status);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarRascunhoComAulaSemVideoParaRevisao() {
+        Curso rascunho = criarCurso("Rascunho com aula de texto", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "titulo", "Aula somente de texto",
+                                "tipo", "TEXTO"))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                StatusCurso.RASCUNHO,
+                cursoRepository.findById(rascunho.id).status);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarRascunhoComAulaSemConteudoParaRevisao() {
+        Curso rascunho = criarCurso("Rascunho com aula vazia", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of("titulo", "Aula sem conteúdo"))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                StatusCurso.RASCUNHO,
+                cursoRepository.findById(rascunho.id).status);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveEnviarRascunhoComAulaDeVideoParaRevisao() {
+        Curso rascunho = criarCurso("Rascunho com vídeo", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(aulaComVideo())))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("EM_REVISAO"))
+                .body("enviadoEm", not(nullValue()));
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarAulaDeVideoSemUrlParaRevisao() {
+        Curso rascunho = criarCurso("Rascunho com vídeo sem URL", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "titulo", "Aula sem link",
+                                "tipo", "VIDEO"))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarAulaComUrlDeVideoForaDeHttpOuHttps() {
+        Curso rascunho = criarCurso("Rascunho com URL inválida", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "titulo", "Aula com URL inválida",
+                                "tipo", "VIDEO",
+                                "videoUrl", "file:///aula.mp4"))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveEnviarAulaDeTextoComVideoEmConteudo() {
+        Curso rascunho = criarCurso("Rascunho com vídeo em conteúdo", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "titulo", "Aula de texto",
+                                "tipo", "TEXTO",
+                                "conteudos", List.of(Map.of(
+                                        "titulo", "Vídeo da aula",
+                                        "tipo", "VIDEO",
+                                        "ordem", 1,
+                                        "urlMaterial", "https://cdn.example.com/aula.mp4"))))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("EM_REVISAO"));
+
+        Curso atualizado = cursoRepository.findById(rascunho.id);
+        org.junit.jupiter.api.Assertions.assertEquals(Conteudo.Tipo.VIDEO, atualizado.aulas.get(0).conteudos.get(0).tipo);
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "https://cdn.example.com/aula.mp4",
+                atualizado.aulas.get(0).conteudos.get(0).urlMaterial);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarAulaComConteudoVideoSemUrl() {
+        Curso rascunho = criarCurso("Rascunho com conteúdo sem URL", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "titulo", "Aula de texto",
+                                "tipo", "TEXTO",
+                                "conteudos", List.of(Map.of(
+                                        "titulo", "Vídeo sem link",
+                                        "tipo", "VIDEO",
+                                        "ordem", 1))))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveRemapearIdTemporarioDoMaterialVideoVinculadoAAula() {
+        Curso rascunho = criarCurso("Rascunho com material de vídeo", StatusCurso.RASCUNHO);
+        String idTemporario = "aula-temporaria";
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "id", idTemporario,
+                                "titulo", "Aula de texto",
+                                "tipo", "TEXTO")),
+                        "materiais", List.of(Map.of(
+                                "nome", "Vídeo complementar",
+                                "tipo", "VIDEO",
+                                "url", "https://cdn.example.com/aula.mp4",
+                                "aulaId", idTemporario))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("EM_REVISAO"));
+
+        Curso atualizado = cursoRepository.findById(rascunho.id);
+        org.junit.jupiter.api.Assertions.assertEquals(
+                atualizado.aulas.get(0).id.toString(),
+                atualizado.materiais.get(0).aulaId);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void naoDeveEnviarAulaComVideoMaterialDoCursoTodo() {
+        Curso rascunho = criarCurso("Rascunho com vídeo geral", StatusCurso.RASCUNHO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO",
+                        "aulas", List.of(Map.of(
+                                "titulo", "Aula de texto",
+                                "tipo", "TEXTO")),
+                        "materiais", List.of(Map.of(
+                                "nome", "Vídeo do curso",
+                                "tipo", "VIDEO",
+                                "url", "https://cdn.example.com/aula.mp4"))))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = PROFESSOR_EMAIL, roles = "PROFESSOR")
+    void deveEnviarRascunhoComConteudoVideoJaSalvoNaAula() {
+        Curso rascunho = criarCurso("Rascunho com conteúdo já salvo", StatusCurso.RASCUNHO);
+        Aula aula = new Aula();
+        aula.id = new ObjectId();
+        aula.titulo = "Aula já salva";
+        aula.ordem = 1;
+        Conteudo video = new Conteudo();
+        video.id = new ObjectId();
+        video.titulo = "Vídeo já salvo";
+        video.tipo = Conteudo.Tipo.VIDEO;
+        video.ordem = 1;
+        video.urlMaterial = "https://cdn.example.com/video-ja-salvo.mp4";
+        aula.conteudos.add(video);
+        rascunho.aulas.add(aula);
+        cursoRepository.update(rascunho);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "titulo", rascunho.titulo,
+                        "status", "EM_REVISAO"))
+        .when()
+                .put("/cursos/{id}", rascunho.id.toString())
+        .then()
+                .statusCode(200)
+                .body("status", equalTo("EM_REVISAO"))
+                .body("enviadoEm", not(nullValue()));
     }
 
     @Test
@@ -457,6 +755,14 @@ class CuradoriaResourceTest {
         cursoRepository.persist(curso);
         cursosTeste.add(curso);
         return curso;
+    }
+
+    private Map<String, Object> aulaComVideo() {
+        return Map.of(
+                "titulo", "Aula com vídeo",
+                "tipo", "VIDEO",
+                "videoUrl", "https://videos.example.com/aula.mp4",
+                "duracaoMin", 10);
     }
 
     private void removerProfessorAnterior() {

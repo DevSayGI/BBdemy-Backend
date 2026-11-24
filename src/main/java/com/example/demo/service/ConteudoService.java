@@ -55,7 +55,7 @@ public class ConteudoService {
                 .toList();
 
         validarOrdensDosConteudos(aula.conteudos);
-        // validarAulaPossuiVideo(aula);
+        validarAulaPossuiVideo(aula);
 
         aulas.add(aula);
         cursoRepository.update(curso);
@@ -208,12 +208,11 @@ public class ConteudoService {
         return conteudo;
     }
 
-    // private void validarAulaPossuiVideo(Aula aula) {
-    //     if (aula == null
-    //             || aula.conteudos == null
-    //             || aula.conteudos.stream().noneMatch(conteudo ->
-    //                     conteudo != null && conteudo.tipo == Conteudo.Tipo.VIDEO)) {
-    //         throw new BadRequestException("A aula deve possuir pelo menos um conteúdo do tipo VIDEO.");
-    //     }
-    // }
+    private void validarAulaPossuiVideo(Aula aula) {
+        if (aula.conteudos == null
+                || aula.conteudos.stream().noneMatch(conteudo ->
+                        conteudo != null && conteudo.tipo == Conteudo.Tipo.VIDEO)) {
+            throw new BadRequestException("A aula deve possuir pelo menos um conteúdo do tipo VIDEO.");
+        }
+    }
 }
