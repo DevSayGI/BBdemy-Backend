@@ -3,7 +3,7 @@ package com.example.demo.model;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.management.relation.Role;
+
 
 import io.quarkus.mongodb.panache.PanacheMongoEntity;
 
@@ -23,6 +23,6 @@ public class Usuario extends PanacheMongoEntity {
 
     // Perfil de acesso
     public Perfil perfil;
-    public Role role;
+   
    
 }

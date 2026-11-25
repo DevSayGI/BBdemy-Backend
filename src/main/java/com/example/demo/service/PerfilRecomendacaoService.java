@@ -10,12 +10,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 
 @ApplicationScoped
-public class RecomendacaoService {
+public class PerfilRecomendacaoService {
 
     public RecomendacaoPerfilDTO obterDadosUsuario(Usuario usuario) {
 
         List<Progresso> progressos =
-                Progresso.list("usuarioId", usuario.id);
+                Progresso.list("usuarioId", usuario.id.toString());
 
         List<String> concluidos =
                 progressos.stream()

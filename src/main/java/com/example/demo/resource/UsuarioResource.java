@@ -36,7 +36,7 @@ public class UsuarioResource {
     // Consulta o perfil do usuário autenticado
     @GET
     @Path("/me")
-    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    @RolesAllowed({ "ALUNO", "PROFESSOR", "ADMIN" })
     public Response getProfile(@Context SecurityContext ctx) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
@@ -47,11 +47,12 @@ public class UsuarioResource {
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
 
-    // Atualiza o perfil do usuário autenticado (só o nome; pontos e perfil não são editáveis aqui)
+    // Atualiza o perfil do usuário autenticado (só o nome; pontos e perfil não são
+    // editáveis aqui)
     @PUT
     @Path("/me")
     @Consumes(MediaType.APPLICATION_JSON)
-    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    @RolesAllowed({ "ALUNO", "PROFESSOR", "ADMIN" })
     public Response updateProfile(@Context SecurityContext ctx, UsuarioDTO dto) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
@@ -65,6 +66,9 @@ public class UsuarioResource {
                     .build();
         }
         usuario.nome = dto.getNome().trim();
+        usuario.area = dto.getArea();
+        usuario.interesses = dto.getInteresses();
+        usuario.categoriasFavoritas = dto.getCategoriasFavoritas();
         usuario.update();
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }

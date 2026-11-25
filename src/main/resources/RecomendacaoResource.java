@@ -2,10 +2,11 @@ package com.example.demo.resource;
 
 import com.example.demo.dto.RecomendacaoPerfilDTO;
 import com.example.demo.model.Usuario;
-import com.example.demo.service.RecomendacaoService;
+import com.example.demo.service.PerfilRecomendacaoService;
 
 import io.quarkus.security.identity.SecurityIdentity;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -15,10 +16,11 @@ import jakarta.ws.rs.core.Context;
 public class RecomendacaoResource {
 
     @Inject
-    RecomendacaoService recomendacaoService;
+    PerfilRecomendacaoService perfilRecomendacaoService;
 
     @GET
     @Path("/perfil")
+    @RolesAllowed({"ALUNO","PROFESSOR","ADMIN"})
     public RecomendacaoPerfilDTO perfil(
             @Context SecurityIdentity identity) {
 
@@ -26,9 +28,10 @@ public class RecomendacaoResource {
                 identity.getPrincipal().getName();
 
         Usuario usuario =
-                Usuario.find("email", email).firstResult();
+                Usuario.find("email", email)
+                        .firstResult();
 
-        return recomendacaoService
+        return perfilRecomendacaoService
                 .obterDadosUsuario(usuario);
     }
 }
