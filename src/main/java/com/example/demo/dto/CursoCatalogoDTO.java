@@ -13,6 +13,7 @@ public class CursoCatalogoDTO {
     public String categoria;
     public Double avaliacaoMedia;
     public String status;
+    public List<CursoSemelhanteResponse> cursosSemelhantes = List.of();
 
     public CursoCatalogoDTO(
             String id,

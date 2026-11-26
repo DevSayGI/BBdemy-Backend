@@ -7,6 +7,12 @@ import com.example.demo.model.Usuario;
 public record UsuarioResponse(String id, String nome, String email, String matricula, Perfil perfil, Integer pontos) {
 
     public static UsuarioResponse de(Usuario u) {
-        return new UsuarioResponse(u.id.toString(), u.nome, u.email, u.matricula, u.perfil, u.pontos);
+        return new UsuarioResponse(
+                u.id.toString(),
+                u.nome,
+                u.email,
+                u.matricula,
+                u.perfil,
+                u.pontos == null ? 0 : u.pontos);
     }
 }

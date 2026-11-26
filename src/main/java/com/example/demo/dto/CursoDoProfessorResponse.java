@@ -11,7 +11,25 @@ public record CursoDoProfessorResponse(
         String categoria,
         Instant enviadoEm,
         long alunosInscritos,
-        Double avaliacaoMedia) {
+        Double avaliacaoMedia,
+        Long visualizacoes,
+        Integer pontuacaoTotal) {
+
+    public CursoDoProfessorResponse(
+            String id,
+            String titulo,
+            String status,
+            String categoria,
+            Instant enviadoEm,
+            long alunosInscritos,
+            Double avaliacaoMedia) {
+        this(id, titulo, status, categoria, enviadoEm, alunosInscritos, avaliacaoMedia, 0L, 0);
+    }
+
+    public CursoDoProfessorResponse {
+        visualizacoes = visualizacoes == null ? 0L : visualizacoes;
+        pontuacaoTotal = pontuacaoTotal == null ? 0 : pontuacaoTotal;
+    }
 
     public static CursoDoProfessorResponse from(Curso curso, long alunosInscritos) {
         StatusCurso status = curso.status == null ? StatusCurso.RASCUNHO : curso.status.canonico();
@@ -22,6 +40,8 @@ public record CursoDoProfessorResponse(
                 curso.categoria,
                 curso.enviadoEm,
                 alunosInscritos,
-                curso.avaliacaoMedia);
+                curso.avaliacaoMedia,
+                curso.visualizacoes == null ? 0L : curso.visualizacoes,
+                curso.pontuacaoTotal == null ? 0 : curso.pontuacaoTotal);
     }
 }
