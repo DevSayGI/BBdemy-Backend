@@ -51,13 +51,17 @@ public class CursoResource {
     @GET
     public List<CursoCatalogoDTO> listar(
             @QueryParam("page") Integer page,
-            @QueryParam("size") Integer size) {
+            @QueryParam("size") Integer size,
+            @QueryParam("nome") String nome,
+            @QueryParam("categoria") String categoria,
+            @QueryParam("autor") String autor,
+            @QueryParam("assunto") String assunto) {
         if ((page != null && page < 0)
                 || (size != null && (size < 1 || size > MAX_PAGE_SIZE))) {
             throw new BadRequestException(
                     "page deve ser maior ou igual a zero e size deve estar entre 1 e " + MAX_PAGE_SIZE + ".");
         }
-        return cursoService.listarPublicados(page, size);
+        return cursoService.listarPublicados(page, size, nome, categoria, autor, assunto);
     }
 
     @PUT
