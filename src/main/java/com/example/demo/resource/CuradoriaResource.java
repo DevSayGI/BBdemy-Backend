@@ -1,6 +1,7 @@
 package com.example.demo.resource;
 
 import com.example.demo.dto.CursoResponse;
+import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.dto.RejeitarCursoRequest;
 import com.example.demo.service.CuradoriaService;
 import jakarta.annotation.security.RolesAllowed;
@@ -28,6 +29,13 @@ public class CuradoriaResource {
     @RolesAllowed({"ADMIN"})
     public List<CursoResponse> listarPendentes() {
         return curadoriaService.listarPendentes();
+    }
+
+    @GET
+    @Path("/{courseId}/semelhantes")
+    @RolesAllowed({"ADMIN"})
+    public List<CursoSemelhanteResponse> semelhantes(@PathParam("courseId") String courseId) {
+        return curadoriaService.cursosSemelhantes(courseId);
     }
 
     @POST
