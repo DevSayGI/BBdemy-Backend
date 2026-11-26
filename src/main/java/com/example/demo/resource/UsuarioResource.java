@@ -3,7 +3,6 @@ package com.example.demo.resource;
 import com.example.demo.dto.UsuarioDTO;
 import com.example.demo.dto.UsuarioResponse;
 import com.example.demo.dto.SaldoPontosResponse;
-import com.example.demo.model.Curso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import com.example.demo.service.UsuarioService;
