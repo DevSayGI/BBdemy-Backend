@@ -66,9 +66,19 @@ public class UsuarioResource {
                     .build();
         }
         usuario.nome = dto.getNome().trim();
-        usuario.area = dto.getArea();
-        usuario.interesses = dto.getInteresses();
-        usuario.categoriasFavoritas = dto.getCategoriasFavoritas();
+
+        if (dto.getArea() != null) {
+            usuario.area = dto.getArea();
+        }
+
+        if (dto.getInteresses() != null) {
+            usuario.interesses = dto.getInteresses();
+        }
+
+        if (dto.getCategoriasFavoritas() != null) {
+            usuario.categoriasFavoritas = dto.getCategoriasFavoritas();
+        }
+
         usuario.update();
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
