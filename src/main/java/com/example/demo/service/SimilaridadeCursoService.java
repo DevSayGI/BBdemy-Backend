@@ -4,6 +4,7 @@ import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.dto.VerificarSemelhantesRequest;
 import com.example.demo.model.Curso;
 import com.example.demo.model.StatusCurso;
+import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -68,10 +69,10 @@ public class SimilaridadeCursoService {
                 .sorted(Comparator.comparingDouble(Comparacao::scoreBruto)
                         .reversed()
                         .thenComparing(
-                                resultado -> resultado.resposta().titulo(),
+                                resultado -> resultado.curso().titulo,
                                 Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
                 .limit(LIMITE_RESULTADOS)
-                .map(Comparacao::resposta)
+                .map(this::resposta)
                 .toList();
     }
 
@@ -107,16 +108,29 @@ public class SimilaridadeCursoService {
             criterios.add("ASSUNTO");
         }
 
+        return new Comparacao(curso, scoreBruto, List.copyOf(criterios));
+    }
+
+    private CursoSemelhanteResponse resposta(Comparacao comparacao) {
+        Curso curso = comparacao.curso();
         StatusCurso status = curso.status == null ? StatusCurso.RASCUNHO : curso.status.canonico();
-        CursoSemelhanteResponse resposta = new CursoSemelhanteResponse(
+        return new CursoSemelhanteResponse(
                 curso.id.toString(),
                 curso.titulo,
                 curso.categoria,
                 status.name(),
                 curso.autorId,
-                limitarScore(scoreBruto),
-                List.copyOf(criterios));
-        return new Comparacao(resposta, scoreBruto);
+                buscarNomeInstrutor(curso.autorId),
+                limitarScore(comparacao.scoreBruto()),
+                comparacao.criteriosEmComum());
+    }
+
+    private String buscarNomeInstrutor(String autorId) {
+        if (autorId == null || !ObjectId.isValid(autorId)) {
+            return null;
+        }
+        Usuario autor = Usuario.findById(new ObjectId(autorId));
+        return autor == null ? null : autor.nome;
     }
 
     private double jaccard(Set<String> alvo, Set<String> existente) {
@@ -153,6 +167,6 @@ public class SimilaridadeCursoService {
         }
     }
 
-    private record Comparacao(CursoSemelhanteResponse resposta, double scoreBruto) {
+    private record Comparacao(Curso curso, double scoreBruto, List<String> criteriosEmComum) {
     }
 }

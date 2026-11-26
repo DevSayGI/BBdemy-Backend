@@ -82,6 +82,7 @@ class SimilaridadeResourceTest {
                 .body("find { it.id == '%s' }.categoria".formatted(existente.id), equalTo(existente.categoria))
                 .body("find { it.id == '%s' }.status".formatted(existente.id), equalTo("PUBLICADO"))
                 .body("find { it.id == '%s' }.autorId".formatted(existente.id), equalTo(professor.id.toString()))
+                .body("find { it.id == '%s' }.instrutor".formatted(existente.id), equalTo(professor.nome))
                 .body("find { it.id == '%s' }.similaridade".formatted(existente.id), greaterThan(0.30f))
                 .body("find { it.id == '%s' }.criteriosEmComum".formatted(existente.id), hasItem("TITULO"))
                 .body("find { it.id == '%s' }.criteriosEmComum".formatted(existente.id), hasItem("DESCRICAO"))

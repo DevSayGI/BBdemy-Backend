@@ -8,6 +8,7 @@ public record CursoSemelhanteResponse(
         String categoria,
         String status,
         String autorId,
+        String instrutor,
         double similaridade,
         List<String> criteriosEmComum) {
 }
