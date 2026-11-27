@@ -149,6 +149,12 @@ Regras: só cursos `PUBLICADO`; nunca cursos em que o usuário já está inscrit
 
 **Fallback** (`ai/RecomendacaoFallbackService`, seções 2.4.3 e 2.4.5): sem histórico, com a IA desligada (`bbdemy.ia.habilitada=false`) ou se o modelo falhar, a rota continua respondendo com os cursos mais procurados e, no empate, os mais recentes. Nesse caso `origem` vem `FALLBACK`; com IA, `IA`. O BE-16 completa o fallback com a área e os interesses do funcionário.
 
+## Perfil para recomendação (BE-14)
+
+- `PUT /usuario/me` aceita, além do `nome` (obrigatório), os campos opcionais `area`, `interesses` e `categoriasFavoritas`. Campo que não vem no JSON não é alterado; lista vazia limpa o campo. Espaços extras, itens vazios e repetidos são removidos.
+- `GET /usuario/me` devolve esses três campos (listas vazias para usuários antigos).
+- `GET /recomendacoes/perfil` (usuário logado) devolve `{ usuarioId, area, interesses, categorias, cursosConcluidos, cursosEmAndamento }`, juntando o perfil com o histórico de progresso. É a base de dados para o fallback por perfil do BE-16.
+
 ## Identificação de cursos semelhantes (BE-18)
 
 - `POST /cursos/semelhantes` (PROFESSOR ou ADMIN) recebe JSON com `cursoId` opcional e `titulo`, `descricao` e `categoria`; campos de texto nulos ou vazios são aceitos e, se todos estiverem vazios, retorna `[]`. Devolve até cinco candidatos em `PUBLICADO` ou `EM_REVISAO` (incluindo os status legados equivalentes), em ordem decrescente de similaridade, excluindo `cursoId` quando informado.
