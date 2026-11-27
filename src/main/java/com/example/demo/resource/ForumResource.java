@@ -8,8 +8,11 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -50,5 +53,65 @@ public class ForumResource {
             @PathParam("topicId") String topicId,
             ForumRespostaRequest request) {
         return forumService.responder(courseId, topicId, request);
+    }
+
+    @PUT
+    @Path("/{topicId}")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public ForumTopicoResponse editarTopico(
+            @PathParam("courseId") String courseId,
+            @PathParam("topicId") String topicId,
+            ForumTopicoRequest request) {
+        return forumService.editarTopico(courseId, topicId, request);
+    }
+
+    @PUT
+    @Path("/{topicId}/respostas/{respostaId}")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public ForumTopicoResponse editarResposta(
+            @PathParam("courseId") String courseId,
+            @PathParam("topicId") String topicId,
+            @PathParam("respostaId") String respostaId,
+            ForumRespostaRequest request) {
+        return forumService.editarResposta(courseId, topicId, respostaId, request);
+    }
+
+    @DELETE
+    @Path("/{topicId}")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public Response excluirTopico(
+            @PathParam("courseId") String courseId,
+            @PathParam("topicId") String topicId) {
+        forumService.excluirTopico(courseId, topicId);
+        return Response.noContent().build();
+    }
+
+    @DELETE
+    @Path("/{topicId}/respostas/{respostaId}")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public ForumTopicoResponse excluirResposta(
+            @PathParam("courseId") String courseId,
+            @PathParam("topicId") String topicId,
+            @PathParam("respostaId") String respostaId) {
+        return forumService.excluirResposta(courseId, topicId, respostaId);
+    }
+
+    @PATCH
+    @Path("/{topicId}/resolvido")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public ForumTopicoResponse alternarResolvido(
+            @PathParam("courseId") String courseId,
+            @PathParam("topicId") String topicId) {
+        return forumService.alternarResolvido(courseId, topicId);
+    }
+
+    @PATCH
+    @Path("/{topicId}/respostas/{respostaId}/oficial")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public ForumTopicoResponse alternarRespostaOficial(
+            @PathParam("courseId") String courseId,
+            @PathParam("topicId") String topicId,
+            @PathParam("respostaId") String respostaId) {
+        return forumService.alternarRespostaOficial(courseId, topicId, respostaId);
     }
 }

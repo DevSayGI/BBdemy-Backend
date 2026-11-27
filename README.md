@@ -183,6 +183,14 @@ O fórum exige autenticação. O curso deve estar aprovado; alunos precisam ter 
 - `GET /cursos/{courseId}/forum/topicos` lista discussões pela atividade mais recente.
 - `POST /cursos/{courseId}/forum/topicos` cria uma discussão.
 - `POST /cursos/{courseId}/forum/topicos/{topicId}/respostas` adiciona uma resposta e devolve a discussão atualizada.
+- `PUT /cursos/{courseId}/forum/topicos/{topicId}` edita título e texto; somente o autor do tópico ou ADMIN.
+- `PUT /cursos/{courseId}/forum/topicos/{topicId}/respostas/{respostaId}` edita uma resposta; somente o autor da resposta ou ADMIN.
+- `DELETE /cursos/{courseId}/forum/topicos/{topicId}` exclui a discussão e suas respostas; permitido ao autor do tópico, ao professor autor do curso ou ADMIN. Retorna `204`.
+- `DELETE /cursos/{courseId}/forum/topicos/{topicId}/respostas/{respostaId}` exclui uma resposta; permitido ao autor da resposta, ao professor autor do curso ou ADMIN.
+- `PATCH /cursos/{courseId}/forum/topicos/{topicId}/resolvido` alterna entre resolvido e reaberto; permitido ao autor do tópico, ao professor autor do curso ou ADMIN.
+- `PATCH /cursos/{courseId}/forum/topicos/{topicId}/respostas/{respostaId}/oficial` alterna a marca oficial; somente o professor autor do curso ou ADMIN. Marcar uma resposta oficial desmarca as demais e resolve o tópico.
+
+As novas rotas exigem autenticação (`ALUNO`, `PROFESSOR` ou `ADMIN`) e o mesmo acesso ao curso do fórum. Atualizações e exclusão de resposta retornam a discussão no contrato existente (`ForumTopicoResponse` com respostas `ForumRespostaResponse`); a exclusão do tópico retorna `204 No Content`.
 
 Exemplo de criação de discussão:
 
