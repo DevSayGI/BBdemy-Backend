@@ -13,6 +13,8 @@ public class Curso extends PanacheMongoEntity {
     public List<MaterialCurso> materiais = new ArrayList<>();
     public String categoria;
     public Double avaliacaoMedia;
+    public Long visualizacoes = 0L;
+    public Integer pontuacaoTotal = 0;
     public StatusCurso status = StatusCurso.RASCUNHO;
     public Instant criadoEm = Instant.now();
     public Instant enviadoEm;

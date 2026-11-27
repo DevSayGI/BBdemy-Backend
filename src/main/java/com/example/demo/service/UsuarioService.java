@@ -42,6 +42,10 @@ public class UsuarioService {
         return buscarPorEmail(email) != null;
     }
 
+    public boolean matriculaExiste(String matricula){
+        return buscarPorMatricula(matricula) != null;
+    }
+
     public Usuario buscarPorLogin(String login){
         if (login == null || login.isBlank()){
             return null;

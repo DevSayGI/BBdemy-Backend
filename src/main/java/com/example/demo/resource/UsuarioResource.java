@@ -2,7 +2,10 @@ package com.example.demo.resource;
 
 import com.example.demo.dto.UsuarioDTO;
 import com.example.demo.dto.UsuarioResponse;
+import com.example.demo.dto.SaldoPontosResponse;
 import com.example.demo.model.Usuario;
+import com.example.demo.repository.CursoRepository;
+import com.example.demo.service.PerfilRecomendacaoService;
 import com.example.demo.service.UsuarioService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -24,6 +27,9 @@ public class UsuarioResource {
 
     @Inject
     UsuarioService usuarioService;
+
+    @Inject
+    CursoRepository cursoRepository;
 
     // Lista todos os usuários: só ADMIN
     @GET
@@ -47,8 +53,36 @@ public class UsuarioResource {
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
 
-    // Atualiza o perfil do usuário autenticado (só o nome; pontos e perfil não são
-    // editáveis aqui)
+    @GET
+    @Path("/me/pontos")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public Response getSaldoPontos(@Context SecurityContext ctx) {
+        Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
+        if (usuario == null) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(Map.of("error", "Usuário não encontrado"))
+                    .build();
+        }
+
+        List<SaldoPontosResponse.CursoResumo> cursos = cursoRepository.find("autorId", usuario.id.toString())
+                .list()
+                .stream()
+                .map(curso -> new SaldoPontosResponse.CursoResumo(
+                        curso.id == null ? null : curso.id.toString(),
+                        curso.titulo,
+                        curso.visualizacoes == null ? 0L : curso.visualizacoes,
+                        curso.avaliacaoMedia,
+                        curso.pontuacaoTotal == null ? 0 : curso.pontuacaoTotal))
+                .toList();
+        return Response.ok(new SaldoPontosResponse(
+                usuario.id.toString(),
+                usuario.nome,
+                usuario.pontos == null ? 0 : usuario.pontos,
+                cursos)).build();
+    }
+
+    // Atualiza o perfil do usuário autenticado (nome, área, interesses e categorias favoritas;
+    // pontos e perfil de acesso não são editáveis aqui)
     @PUT
     @Path("/me")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -67,16 +101,15 @@ public class UsuarioResource {
         }
         usuario.nome = dto.getNome().trim();
 
+        // Campos de perfil (BE-14): só mudam quando vierem no JSON
         if (dto.getArea() != null) {
-            usuario.area = dto.getArea();
+            usuario.area = dto.getArea().isBlank() ? null : dto.getArea().trim();
         }
-
         if (dto.getInteresses() != null) {
-            usuario.interesses = dto.getInteresses();
+            usuario.interesses = PerfilRecomendacaoService.limpar(dto.getInteresses());
         }
-
         if (dto.getCategoriasFavoritas() != null) {
-            usuario.categoriasFavoritas = dto.getCategoriasFavoritas();
+            usuario.categoriasFavoritas = PerfilRecomendacaoService.limpar(dto.getCategoriasFavoritas());
         }
 
         usuario.update();

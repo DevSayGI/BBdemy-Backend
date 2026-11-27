@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.dto.CursoResponse;
 import com.example.demo.dto.CursoPendenteResponse;
 import com.example.demo.model.Curso;
+import com.example.demo.dto.CursoSemelhanteResponse;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
@@ -14,9 +15,12 @@ import jakarta.ws.rs.NotFoundException;
 import java.time.Instant;
 import java.util.List;
 import org.bson.types.ObjectId;
+import org.jboss.logging.Logger;
 
 @ApplicationScoped
 public class CuradoriaService {
+
+    private static final Logger LOG = Logger.getLogger(CuradoriaService.class);
 
     @Inject
     CursoRepository cursoRepository;
@@ -24,11 +28,18 @@ public class CuradoriaService {
     @Inject
     SecurityIdentity identity;
 
+    @Inject
+    SimilaridadeCursoService similaridadeCursoService;
+
+    public List<CursoSemelhanteResponse> cursosSemelhantes(String courseId) {
+        return similaridadeCursoService.buscarSemelhantesPorCurso(courseId);
+    }
+
     public List<CursoResponse> listarPendentes() {
         return cursoRepository.findPending()
                 .list()
                 .stream()
-                .map(CursoResponse::from)
+                .map(curso -> CursoResponse.from(curso, buscarSemelhantesOuVazio(curso)))
                 .toList();
     }
 
@@ -37,7 +48,9 @@ public class CuradoriaService {
         return cursoRepository.findByStatus(status)
                 .list()
                 .stream()
-                .map(this::paraPendente)
+                .map(curso -> paraPendente(
+                        curso,
+                        status == StatusCurso.EM_REVISAO ? buscarSemelhantesOuVazio(curso) : List.of()))
                 .toList();
     }
 
@@ -81,7 +94,9 @@ public class CuradoriaService {
         return CursoResponse.from(curso);
     }
 
-    private CursoPendenteResponse paraPendente(Curso curso) {
+    private CursoPendenteResponse paraPendente(
+            Curso curso,
+            List<CursoSemelhanteResponse> cursosSemelhantes) {
         Usuario autor = curso.autorId == null || !ObjectId.isValid(curso.autorId)
                 ? null
                 : Usuario.findById(new ObjectId(curso.autorId));
@@ -100,7 +115,24 @@ public class CuradoriaService {
                 curso.enviadoEm != null ? curso.enviadoEm : curso.criadoEm,
                 decisao == null ? null : decisao.em,
                 decisao == null ? null : decisao.por,
-                curso.motivoRejeicao);
+                curso.motivoRejeicao,
+                cursosSemelhantes);
+    }
+
+    private List<CursoSemelhanteResponse> buscarSemelhantesOuVazio(Curso curso) {
+        if (curso.id == null) {
+            return List.of();
+        }
+        try {
+            return similaridadeCursoService.buscarSemelhantes(
+                    curso.titulo,
+                    curso.descricao,
+                    curso.categoria,
+                    curso.id.toString());
+        } catch (Exception e) {
+            LOG.warn("Falha ao consultar cursos semelhantes para a listagem da curadoria; exibindo lista vazia.", e);
+            return List.of();
+        }
     }
 
     private String nomeCurador() {
