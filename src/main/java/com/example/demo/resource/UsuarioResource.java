@@ -3,9 +3,9 @@ package com.example.demo.resource;
 import com.example.demo.dto.UsuarioDTO;
 import com.example.demo.dto.UsuarioResponse;
 import com.example.demo.dto.SaldoPontosResponse;
-import com.example.demo.model.Curso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
+import com.example.demo.service.PerfilRecomendacaoService;
 import com.example.demo.service.UsuarioService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -42,7 +42,7 @@ public class UsuarioResource {
     // Consulta o perfil do usuário autenticado
     @GET
     @Path("/me")
-    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    @RolesAllowed({ "ALUNO", "PROFESSOR", "ADMIN" })
     public Response getProfile(@Context SecurityContext ctx) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
@@ -81,11 +81,12 @@ public class UsuarioResource {
                 cursos)).build();
     }
 
-    // Atualiza o perfil do usuário autenticado (só o nome; pontos e perfil não são editáveis aqui)
+    // Atualiza o perfil do usuário autenticado (nome, área, interesses e categorias favoritas;
+    // pontos e perfil de acesso não são editáveis aqui)
     @PUT
     @Path("/me")
     @Consumes(MediaType.APPLICATION_JSON)
-    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    @RolesAllowed({ "ALUNO", "PROFESSOR", "ADMIN" })
     public Response updateProfile(@Context SecurityContext ctx, UsuarioDTO dto) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
@@ -99,6 +100,18 @@ public class UsuarioResource {
                     .build();
         }
         usuario.nome = dto.getNome().trim();
+
+        // Campos de perfil (BE-14): só mudam quando vierem no JSON
+        if (dto.getArea() != null) {
+            usuario.area = dto.getArea().isBlank() ? null : dto.getArea().trim();
+        }
+        if (dto.getInteresses() != null) {
+            usuario.interesses = PerfilRecomendacaoService.limpar(dto.getInteresses());
+        }
+        if (dto.getCategoriasFavoritas() != null) {
+            usuario.categoriasFavoritas = PerfilRecomendacaoService.limpar(dto.getCategoriasFavoritas());
+        }
+
         usuario.update();
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
