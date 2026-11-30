@@ -3,7 +3,10 @@ package com.example.demo.service;
 import com.example.demo.model.Perfil;
 import com.example.demo.model.Usuario;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.NotFoundException;
 import java.util.Optional;
+import org.bson.types.ObjectId;
 import org.mindrot.jbcrypt.BCrypt;
 
 @ApplicationScoped
@@ -75,6 +78,24 @@ public class UsuarioService {
         usuario.perfil = Perfil.ALUNO;
         usuario.pontos = 0;
         registrarUsuario(usuario);
+        return usuario;
+    }
+
+    public Usuario alterarPerfil(String usuarioId, Perfil perfil) {
+        if (perfil == null) {
+            throw new BadRequestException("Informe um perfil válido.");
+        }
+        if (usuarioId == null || !ObjectId.isValid(usuarioId)) {
+            throw new BadRequestException("O identificador do usuário é inválido.");
+        }
+
+        Usuario usuario = Usuario.findById(new ObjectId(usuarioId));
+        if (usuario == null) {
+            throw new NotFoundException("Usuário não encontrado.");
+        }
+
+        usuario.perfil = perfil;
+        usuario.update();
         return usuario;
     }
 
