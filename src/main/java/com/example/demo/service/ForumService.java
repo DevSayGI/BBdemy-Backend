@@ -88,14 +88,7 @@ public class ForumService {
         validarAcesso(usuario, curso);
         validarResposta(request);
 
-        if (topicId == null || !ObjectId.isValid(topicId)) {
-            throw new BadRequestException("topicId deve ser um ObjectId válido.");
-        }
-
-        ForumTopico topico = forumTopicoRepository.findById(new ObjectId(topicId));
-        if (topico == null || !curso.id.toString().equals(topico.cursoId)) {
-            throw new NotFoundException("Discussão não encontrada neste curso.");
-        }
+        ForumTopico topico = buscarTopico(curso, topicId);
 
         ForumResposta resposta = new ForumResposta();
         resposta.id = new ObjectId().toString();
@@ -113,6 +106,156 @@ public class ForumService {
         topico.respostas = respostas;
         forumTopicoRepository.update(topico);
         return ForumTopicoResponse.from(topico);
+    }
+
+    public ForumTopicoResponse editarTopico(
+            String courseId,
+            String topicId,
+            ForumTopicoRequest request) {
+        Curso curso = buscarCursoAprovado(courseId);
+        Usuario usuario = usuarioAutenticado();
+        validarAcesso(usuario, curso);
+        ForumTopico topico = buscarTopico(curso, topicId);
+        validarTopico(request);
+        if (!identity.hasRole("ADMIN") && !usuario.id.toString().equals(topico.autorId)) {
+            throw new ForbiddenException("Somente o autor da discussão ou um administrador pode editá-la.");
+        }
+
+        topico.titulo = request.titulo().trim();
+        topico.texto = request.texto().trim();
+        forumTopicoRepository.update(topico);
+        return ForumTopicoResponse.from(topico);
+    }
+
+    public ForumTopicoResponse editarResposta(
+            String courseId,
+            String topicId,
+            String respostaId,
+            ForumRespostaRequest request) {
+        Curso curso = buscarCursoAprovado(courseId);
+        Usuario usuario = usuarioAutenticado();
+        validarAcesso(usuario, curso);
+        ForumTopico topico = buscarTopico(curso, topicId);
+        ForumResposta resposta = buscarResposta(topico, respostaId);
+        validarResposta(request);
+        if (!identity.hasRole("ADMIN") && !usuario.id.toString().equals(resposta.autorId)) {
+            throw new ForbiddenException("Somente o autor da resposta ou um administrador pode editá-la.");
+        }
+
+        resposta.texto = request.texto().trim();
+        forumTopicoRepository.update(topico);
+        return ForumTopicoResponse.from(topico);
+    }
+
+    public void excluirTopico(String courseId, String topicId) {
+        Curso curso = buscarCursoAprovado(courseId);
+        Usuario usuario = usuarioAutenticado();
+        validarAcesso(usuario, curso);
+
+        ForumTopico topico = buscarTopico(curso, topicId);
+        boolean autorTopico = usuario.id.toString().equals(topico.autorId);
+        boolean professorAutorCurso = identity.hasRole("PROFESSOR")
+                && usuario.id.toString().equals(curso.autorId);
+        if (!identity.hasRole("ADMIN") && !autorTopico && !professorAutorCurso) {
+            throw new ForbiddenException("Você não pode excluir esta discussão.");
+        }
+        forumTopicoRepository.delete(topico);
+    }
+
+    public ForumTopicoResponse excluirResposta(
+            String courseId,
+            String topicId,
+            String respostaId) {
+        Curso curso = buscarCursoAprovado(courseId);
+        Usuario usuario = usuarioAutenticado();
+        validarAcesso(usuario, curso);
+
+        ForumTopico topico = buscarTopico(curso, topicId);
+        ForumResposta resposta = buscarResposta(topico, respostaId);
+        boolean autorResposta = usuario.id.toString().equals(resposta.autorId);
+        boolean professorAutorCurso = identity.hasRole("PROFESSOR")
+                && usuario.id.toString().equals(curso.autorId);
+        if (!identity.hasRole("ADMIN") && !autorResposta && !professorAutorCurso) {
+            throw new ForbiddenException("Você não pode excluir esta resposta.");
+        }
+
+        topico.respostas = new ArrayList<>(topico.respostas.stream()
+                .filter(item -> item == null || !resposta.id.equals(item.id))
+                .toList());
+        forumTopicoRepository.update(topico);
+        return ForumTopicoResponse.from(topico);
+    }
+
+    public ForumTopicoResponse alternarResolvido(String courseId, String topicId) {
+        Curso curso = buscarCursoAprovado(courseId);
+        Usuario usuario = usuarioAutenticado();
+        validarAcesso(usuario, curso);
+
+        ForumTopico topico = buscarTopico(curso, topicId);
+        boolean autorTopico = usuario.id.toString().equals(topico.autorId);
+        boolean professorAutorCurso = identity.hasRole("PROFESSOR")
+                && usuario.id.toString().equals(curso.autorId);
+        if (!identity.hasRole("ADMIN") && !autorTopico && !professorAutorCurso) {
+            throw new ForbiddenException("Você não pode alterar o estado desta discussão.");
+        }
+
+        topico.resolvido = !topico.resolvido;
+        forumTopicoRepository.update(topico);
+        return ForumTopicoResponse.from(topico);
+    }
+
+    public ForumTopicoResponse alternarRespostaOficial(
+            String courseId,
+            String topicId,
+            String respostaId) {
+        Curso curso = buscarCursoAprovado(courseId);
+        Usuario usuario = usuarioAutenticado();
+        validarAcesso(usuario, curso);
+
+        ForumTopico topico = buscarTopico(curso, topicId);
+        ForumResposta resposta = buscarResposta(topico, respostaId);
+        boolean professorAutorCurso = identity.hasRole("PROFESSOR")
+                && usuario.id.toString().equals(curso.autorId);
+        if (!identity.hasRole("ADMIN") && !professorAutorCurso) {
+            throw new ForbiddenException("Somente o professor autor do curso ou um administrador pode marcar respostas oficiais.");
+        }
+
+        resposta.oficial = !resposta.oficial;
+        if (resposta.oficial) {
+            for (ForumResposta outra : topico.respostas) {
+                if (outra != null && !resposta.id.equals(outra.id)) {
+                    outra.oficial = false;
+                }
+            }
+            topico.resolvido = true;
+        }
+        forumTopicoRepository.update(topico);
+        return ForumTopicoResponse.from(topico);
+    }
+
+    private ForumTopico buscarTopico(Curso curso, String topicId) {
+        if (topicId == null || !ObjectId.isValid(topicId)) {
+            throw new BadRequestException("topicId deve ser um ObjectId válido.");
+        }
+        ForumTopico topico = forumTopicoRepository.findById(new ObjectId(topicId));
+        if (topico == null || !curso.id.toString().equals(topico.cursoId)) {
+            throw new NotFoundException("Discussão não encontrada neste curso.");
+        }
+        return topico;
+    }
+
+    private ForumResposta buscarResposta(ForumTopico topico, String respostaId) {
+        if (respostaId == null || !ObjectId.isValid(respostaId)) {
+            throw new BadRequestException("respostaId deve ser um ObjectId válido.");
+        }
+        if (topico.respostas != null) {
+            for (ForumResposta resposta : topico.respostas) {
+                if (resposta != null && respostaId.equals(resposta.id)) {
+                    return resposta;
+                }
+            }
+        }
+        throw new NotFoundException("Resposta não encontrada nesta discussão.");
     }
 
     private Curso buscarCursoAprovado(String courseId) {
