@@ -8,7 +8,17 @@ public record RecomendacaoResponse(
         String titulo,
         String categoria,
         String motivo,
-        String origem) {
+        String origem,
+        Boolean util) {
+
+    public RecomendacaoResponse(
+            String id,
+            String titulo,
+            String categoria,
+            String motivo,
+            String origem) {
+        this(id, titulo, categoria, motivo, origem, null);
+    }
 
     public static final String ORIGEM_IA = "IA";
     public static final String ORIGEM_FALLBACK = "FALLBACK";
