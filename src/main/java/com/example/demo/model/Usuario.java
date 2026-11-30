@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.quarkus.mongodb.panache.PanacheMongoEntity;
-import java.util.ArrayList;
-import java.util.List;
 
 public class Usuario extends PanacheMongoEntity {
 

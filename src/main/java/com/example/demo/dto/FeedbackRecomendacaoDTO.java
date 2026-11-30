@@ -4,7 +4,9 @@ public record FeedbackRecomendacaoDTO(
 
         String cursoId,
 
-        Boolean util
+        Boolean util,
+
+        String origem
 
 ) {
 }

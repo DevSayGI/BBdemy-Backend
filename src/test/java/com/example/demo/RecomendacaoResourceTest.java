@@ -4,11 +4,13 @@ import static io.restassured.RestAssured.given;
 
 import com.example.demo.model.Aula;
 import com.example.demo.model.Curso;
+import com.example.demo.model.FeedbackRecomendacao;
 import com.example.demo.model.Inscricao;
 import com.example.demo.model.Perfil;
 import com.example.demo.model.StatusCurso;
 import com.example.demo.model.Usuario;
 import com.example.demo.repository.CursoRepository;
+import com.example.demo.repository.FeedbackRecomendacaoRepository;
 import com.example.demo.repository.InscricaoRepository;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -39,6 +41,9 @@ class RecomendacaoResourceTest {
 
     @Inject
     InscricaoRepository inscricaoRepository;
+
+    @Inject
+    FeedbackRecomendacaoRepository feedbackRepository;
 
     private final List<Curso> cursos = new ArrayList<>();
     private Usuario aluno;
@@ -151,6 +156,36 @@ class RecomendacaoResourceTest {
 
     @Test
     @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
+    void feedbackPodeSerAtualizadoESeuValorVoltaNaRecomendacao() {
+        Curso curso = criarCurso("Curso avaliado", "Geral", "Curso para feedback.", StatusCurso.PUBLICADO);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of("util", false, "origem", "FALLBACK"))
+        .when()
+                .post(URL + "/" + curso.id + "/feedback")
+        .then()
+                .statusCode(204);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of("util", true, "origem", "FALLBACK"))
+        .when()
+                .post(URL + "/" + curso.id + "/feedback")
+        .then()
+                .statusCode(204);
+
+        List<FeedbackRecomendacao> feedbacks = feedbackRepository.list("usuarioId", aluno.id.toString());
+        Assertions.assertEquals(1, feedbacks.size());
+        Assertions.assertTrue(feedbacks.get(0).util);
+        Assertions.assertEquals("FALLBACK", feedbacks.get(0).origem);
+
+        Map<String, Object> recomendacao = recomendacoesDosMeusCursos().get(0);
+        Assertions.assertEquals(Boolean.TRUE, recomendacao.get("util"));
+    }
+
+    @Test
+    @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
     void limiteInvalidoRetorna400() {
         given().queryParam("limite", 0).get(URL).then().statusCode(400);
         given().queryParam("limite", 21).get(URL).then().statusCode(400);
@@ -199,6 +234,7 @@ class RecomendacaoResourceTest {
     private void removerAluno() {
         Usuario usuario = Usuario.find("email", ALUNO_EMAIL).firstResult();
         if (usuario != null) {
+            feedbackRepository.delete("usuarioId", usuario.id.toString());
             inscricaoRepository.delete("usuarioId", usuario.id.toString());
             usuario.delete();
         }

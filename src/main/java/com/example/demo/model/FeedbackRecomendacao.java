@@ -12,5 +12,7 @@ public class FeedbackRecomendacao extends PanacheMongoEntity {
 
     public Boolean util;
 
+    public String origem;
+
     public Instant dataCriacao = Instant.now();
 }
