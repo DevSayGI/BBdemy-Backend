@@ -1,5 +1,6 @@
 package com.example.demo.resource;
 
+import com.example.demo.dto.ErroResponse;
 import com.example.demo.dto.UsuarioDTO;
 import com.example.demo.dto.UsuarioResponse;
 import com.example.demo.dto.SaldoPontosResponse;
@@ -19,7 +20,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import java.util.List;
-import java.util.Map;
 
 @Path("/usuario")
 @Produces(MediaType.APPLICATION_JSON)
@@ -46,9 +46,7 @@ public class UsuarioResource {
     public Response getProfile(@Context SecurityContext ctx) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "Usuário não encontrado"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.NOT_FOUND, "Usuário não encontrado");
         }
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
@@ -59,9 +57,7 @@ public class UsuarioResource {
     public Response getSaldoPontos(@Context SecurityContext ctx) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "Usuário não encontrado"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.NOT_FOUND, "Usuário não encontrado");
         }
 
         List<SaldoPontosResponse.CursoResumo> cursos = cursoRepository.find("autorId", usuario.id.toString())
@@ -90,14 +86,10 @@ public class UsuarioResource {
     public Response updateProfile(@Context SecurityContext ctx, UsuarioDTO dto) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "Usuário não encontrado"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.NOT_FOUND, "Usuário não encontrado");
         }
         if (dto == null || dto.getNome() == null || dto.getNome().isBlank()) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(Map.of("error", "Nome inválido"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.BAD_REQUEST, "Nome inválido");
         }
         usuario.nome = dto.getNome().trim();
 
