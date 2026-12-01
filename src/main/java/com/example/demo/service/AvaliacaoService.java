@@ -45,6 +45,18 @@ public class AvaliacaoService {
     @Inject
     SecurityIdentity identity;
 
+    public boolean jaAvaliou(String courseId) {
+        if (courseId == null || !ObjectId.isValid(courseId)) {
+            throw new BadRequestException("courseId deve ser um ObjectId válido.");
+        }
+        if (cursoRepository.findById(new ObjectId(courseId)) == null) {
+            throw new NotFoundException("Curso não encontrado.");
+        }
+
+        Usuario aluno = usuarioAutenticado();
+        return avaliacaoRepository.buscar(courseId, aluno.id.toString()) != null;
+    }
+
     public AvaliacaoResponse avaliar(String courseId, AvaliarCursoRequest request) {
         if (request == null || request.nota() == null || request.nota() < 1 || request.nota() > 5) {
             throw new BadRequestException("A nota da avaliação deve ser um valor entre 1 e 5.");

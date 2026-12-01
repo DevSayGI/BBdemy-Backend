@@ -19,6 +19,7 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
+import java.util.Map;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -98,6 +99,13 @@ public class CursoResource {
         return Response.status(Response.Status.CREATED)
                 .entity(resposta)
                 .build();
+    }
+
+    @GET
+    @Path("/{courseId}/avaliacoes/minha")
+    @RolesAllowed({"ALUNO", "PROFESSOR", "ADMIN"})
+    public Map<String, Boolean> jaAvaliei(@PathParam("courseId") String courseId) {
+        return Map.of("avaliado", avaliacaoService.jaAvaliou(courseId));
     }
 
     @Inject

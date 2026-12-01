@@ -214,6 +214,35 @@ class PontuacaoResourceTest {
     }
 
     @Test
+    @TestSecurity(user = ALUNO_EMAIL, roles = "ALUNO")
+    void consultaSeAlunoJaAvaliouCurso() {
+        Curso curso = criarCurso("Curso com consulta de avaliação");
+        criarInscricaoEProgresso(aluno, curso, StatusProgresso.CONCLUIDO);
+
+        given()
+        .when()
+                .get("/cursos/{courseId}/avaliacoes/minha", curso.id.toString())
+        .then()
+                .statusCode(200)
+                .body("avaliado", equalTo(false));
+
+        given()
+                .contentType("application/json")
+                .body(Map.of("nota", 5))
+        .when()
+                .post("/cursos/{courseId}/avaliacoes", curso.id.toString())
+        .then()
+                .statusCode(201);
+
+        given()
+        .when()
+                .get("/cursos/{courseId}/avaliacoes/minha", curso.id.toString())
+        .then()
+                .statusCode(200)
+                .body("avaliado", equalTo(true));
+    }
+
+    @Test
     void notasDiferentesAtualizamMediaPontuacaoESaldoDoCriador() {
         Curso curso = criarCurso("Curso com média");
         criarInscricaoEProgresso(aluno, curso, StatusProgresso.CONCLUIDO);
