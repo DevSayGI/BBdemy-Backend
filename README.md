@@ -2,7 +2,7 @@ Guia de Configuração do Projeto (Quarkus + MongoDB)
 
 Requisitos
 
-Java JDK: versão 17 ou superior
+Java JDK: versão 21 (o `pom.xml` compila com `release 21`)
 
 Maven: 3.8+
 
@@ -22,7 +22,7 @@ Etapas de Configuração
 
 Windows: baixar JDK Adoptium, instalar Maven via Apache Maven.
 
-macOS/Linux: usar gerenciadores de pacotes (brew install openjdk maven, apt install openjdk-17-jdk maven).
+macOS/Linux: usar gerenciadores de pacotes (brew install openjdk@21 maven, apt install openjdk-21-jdk maven).
 
 Instalar Node.js Node.js Downloads.
 
@@ -131,6 +131,92 @@ https://angular.dev/
 
 Node.js Documentation
 https://nodejs.org/docs/latest/api/
+
+## Testes
+
+Com o MongoDB local rodando na porta 27017 (os testes usam o banco `bbdemy_test`):
+
+./mvnw test
+
+## Rotas da API
+
+Todas as rotas respondem JSON. "Logado" significa qualquer perfil autenticado (ALUNO, PROFESSOR ou ADMIN), com o token JWT no cabeçalho `Authorization: Bearer <token>`.
+
+**Autenticação e usuário**
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| POST | `/auth/register` | público | Cadastro |
+| POST | `/auth/login` | público | Login (devolve o token) |
+| GET | `/auth/me`, `/auth/usuario/me` | logado | Dados do usuário logado |
+| GET | `/usuario/me` | logado | Perfil do usuário logado |
+| PUT | `/usuario/me` | logado | Atualiza nome, área, interesses e categorias favoritas |
+| GET | `/usuario/me/pontos` | logado | Saldo de pontos e cursos criados |
+| GET | `/usuario` | ADMIN | Lista todos os usuários |
+
+**Cursos**
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| GET | `/cursos` | público | Catálogo de cursos publicados (com filtros) |
+| GET | `/cursos/{id}` | logado | Detalhes do curso |
+| POST | `/cursos` | PROFESSOR, ADMIN | Cria curso (`RASCUNHO` ou `EM_REVISAO`) |
+| PUT | `/cursos/{id}` | PROFESSOR, ADMIN | Edita curso |
+| POST | `/cursos/semelhantes` | PROFESSOR, ADMIN | Busca cursos parecidos (BE-18) |
+| POST | `/cursos/{id}/visualizacoes` | público | Registra visualização |
+| POST | `/cursos/{id}/avaliacoes` | logado | Avalia curso concluído (BE-20) |
+| GET | `/cursos/{id}/avaliacoes/minha` | logado | Diz se o usuário já avaliou |
+| POST | `/api/v1/courses/{id}/aulas` | PROFESSOR, ADMIN | Cria aula |
+| POST | `/api/v1/courses/{id}/aulas/{aulaId}/contents` | PROFESSOR, ADMIN | Cria conteúdo da aula |
+| GET | `/instrutores/me/cursos` | PROFESSOR, ADMIN | Cursos do instrutor logado |
+
+**Curadoria e administração**
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| GET | `/cursos/pendentes` | ADMIN | Fila de cursos em revisão |
+| GET | `/admin/cursos?status=` | ADMIN | Cursos por status |
+| POST | `/cursos/{id}/aprovar` | ADMIN | Aprova curso |
+| POST | `/cursos/{id}/rejeitar` | ADMIN | Rejeita curso |
+| GET | `/cursos/{id}/semelhantes` | ADMIN | Cursos parecidos com o curso em revisão (BE-19) |
+| GET | `/admin/resumo` | ADMIN | Totais de cursos e usuários |
+| PUT | `/admin/usuarios/{id}/perfil` | ADMIN | Altera o perfil de acesso de um usuário |
+
+**Aprendizado do aluno**
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| POST | `/cursos/{id}/inscricoes` | logado | Inscrição no curso (BE-11) |
+| GET | `/alunos/me/cursos` | logado | Histórico de cursos (BE-13) |
+| GET | `/alunos/me/cursos/{id}/progresso` | logado | Progresso no curso (BE-12) |
+| PUT | `/alunos/me/cursos/{id}/progresso` | logado | Registra aula acessada/concluída (BE-12) |
+| GET | `/alunos/me/recomendacoes` | logado | Recomendações (BE-15/16) |
+| POST | `/alunos/me/recomendacoes/{id}/feedback` | logado | Feedback de uma recomendação (BE-17) |
+| GET | `/recomendacoes/perfil` | logado | Perfil e histórico usados na recomendação (BE-14) |
+
+**Fórum** (`/cursos/{id}/forum/topicos`, todas para usuário logado com acesso ao curso)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET / POST | `/cursos/{id}/forum/topicos` | Lista / cria tópicos |
+| PUT / DELETE | `/cursos/{id}/forum/topicos/{topicId}` | Edita / exclui tópico |
+| PATCH | `/cursos/{id}/forum/topicos/{topicId}/resolvido` | Marca ou desmarca como resolvido |
+| POST | `/cursos/{id}/forum/topicos/{topicId}/respostas` | Responde |
+| PUT / DELETE | `/cursos/{id}/forum/topicos/{topicId}/respostas/{respostaId}` | Edita / exclui resposta |
+| PATCH | `/cursos/{id}/forum/topicos/{topicId}/respostas/{respostaId}/oficial` | Marca resposta oficial |
+
+## Respostas de erro (BE-21)
+
+Todo erro da API segue o mesmo formato:
+
+```json
+{ "status": 404, "error": "Curso não encontrado." }
+```
+
+- `status` repete o código HTTP; `error` é a mensagem em português para mostrar ao usuário.
+- Códigos usados: `400` (dados inválidos ou JSON malformado), `401` (sem login ou token inválido), `403` (perfil sem permissão), `404` (não encontrado ou rota inexistente), `409` (conflito, como e-mail já cadastrado ou avaliação repetida) e `500` (erro inesperado; os detalhes vão só para o log do servidor).
+- O tratamento fica em `exception/GlobalExceptionHandler` e o formato em `dto/ErroResponse`. Nos serviços, basta lançar `BadRequestException`, `NotFoundException`, `ForbiddenException` ou `ClientErrorException` com a mensagem.
+- O `401` é respondido pelo mecanismo de autenticação e vem sem corpo.
 
 ## Recomendação de cursos com IA (BE-15)
 
