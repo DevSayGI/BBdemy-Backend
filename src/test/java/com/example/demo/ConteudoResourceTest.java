@@ -288,28 +288,36 @@ class ConteudoResourceTest {
                 .statusCode(403);
     }
 
+    // Desde o BE-10, POST /cursos exige PROFESSOR/ADMIN, começa como RASCUNHO e salva as aulas enviadas
+    // (a curadoria cria o curso já com aulas para mandar direto para revisão).
     @Test
-    void deveIgnorarAulasEnviadasNaCriacaoDoCurso() {
-        String titulo = "Curso sem aulas injetadas";
+    void deveSalvarAulasEnviadasNaCriacaoDoCurso() {
+        String titulo = "Curso com aulas na criacao " + new ObjectId();
         Map<String, Object> request = new HashMap<>();
         request.put("titulo", titulo);
         request.put("descricao", "Curso criado pelo teste");
         request.put("aulas", List.of(payloadAula(1, conteudo("TEXTO", 1, null))));
 
-        given()
-                .contentType("application/json")
-                .body(request)
-        .when()
-                .post("/cursos")
-        .then()
-                .statusCode(201)
-                .body("status", equalTo("PENDENTE"));
+        try {
+            given()
+                    .auth().oauth2(token)
+                    .contentType("application/json")
+                    .body(request)
+            .when()
+                    .post("/cursos")
+            .then()
+                    .statusCode(201)
+                    .body("status", equalTo("RASCUNHO"))
+                    .body("autorId", equalTo(professor.id.toString()));
 
-        Curso cursoCriado = cursoRepository.find("titulo", titulo).firstResult();
-        org.junit.jupiter.api.Assertions.assertNotNull(cursoCriado);
-        org.junit.jupiter.api.Assertions.assertTrue(
-                cursoCriado.aulas == null || cursoCriado.aulas.isEmpty());
-        cursoRepository.deleteById(cursoCriado.id);
+            Curso cursoCriado = cursoRepository.find("titulo", titulo).firstResult();
+            org.junit.jupiter.api.Assertions.assertNotNull(cursoCriado);
+            org.junit.jupiter.api.Assertions.assertEquals(1, cursoCriado.aulas.size());
+            org.junit.jupiter.api.Assertions.assertEquals(
+                    professor.id.toString(), cursoCriado.autorId);
+        } finally {
+            cursoRepository.delete("titulo", titulo);
+        }
     }
 
     private String criarAulaComVideo() {

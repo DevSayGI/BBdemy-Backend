@@ -1,5 +1,6 @@
 package com.example.demo.resource;
 
+import com.example.demo.dto.ErroResponse;
 import com.example.demo.dto.LoginDTO;
 import com.example.demo.dto.TokenResponse;
 import com.example.demo.dto.UsuarioDTO;
@@ -20,7 +21,6 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
-import java.util.Map;
 import java.util.Optional;
 
 @Path("/auth")
@@ -39,14 +39,10 @@ public class AuthResource {
             throw new IllegalArgumentException("Corpo da requisição ausente");
         }
         if (usuarioService.emailExiste(dto.getEmail())) {
-            return Response.status(Response.Status.CONFLICT)
-                    .entity(Map.of("error", "E-mail já cadastrado"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.CONFLICT, "E-mail já cadastrado");
         }
         if (usuarioService.matriculaExiste(dto.getMatricula())){
-            return Response.status(Response.Status.CONFLICT)
-                    .entity(Map.of("error", "Matricula já cadastrada"))
-                    .build();        
+            return ErroResponse.resposta(Response.Status.CONFLICT, "Matricula já cadastrada");        
         }
 
         Usuario usuario = usuarioService.cadastrar(dto.getNome(), dto.getEmail(), dto.getSenha(), dto.getMatricula());
@@ -64,9 +60,7 @@ public class AuthResource {
                 : usuarioService.autenticar(dto.login, dto.senha);
 
         if (usuario.isEmpty()) {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(Map.of("error", "Credenciais inválidas"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.UNAUTHORIZED, "Credenciais inválidas");
         }
         String token = JwtUtils.generateToken(usuario.get().email, usuario.get().perfil.name());
         return Response.ok(new TokenResponse(token, "Bearer", JwtUtils.DURACAO_SEGUNDOS)).build();
@@ -78,9 +72,7 @@ public class AuthResource {
     public Response me(@Context SecurityContext ctx) {
         Usuario usuario = usuarioService.buscarPorEmail(ctx.getUserPrincipal().getName());
         if (usuario == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "Usuário não encontrado"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.NOT_FOUND, "Usuário não encontrado");
         }
         return Response.ok(UsuarioResponse.de(usuario)).build();
     }
@@ -93,9 +85,7 @@ public class AuthResource {
         Usuario usuario = Usuario.find("email", email).firstResult();
 
         if (usuario == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "Usuário não encontrado"))
-                    .build();
+            return ErroResponse.resposta(Response.Status.NOT_FOUND, "Usuário não encontrado");
         }
 
         return Response.ok(UsuarioResponse.de(usuario)).build();
